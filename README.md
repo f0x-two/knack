@@ -65,7 +65,8 @@ pinned windows stay bright, and clicks go straight through. Set how dark on the 
 ### Quick palette (v0.7)
 
 `Ctrl + Win + Alt + Space` opens a search box with every Knack action: scenes, zones, pin, Spotlight, settings.
-Type a few letters and press Enter. Long lists scroll (mouse wheel, arrow keys, Page Up / Page Down).
+Type a few letters and press Enter. Long lists scroll (mouse wheel, arrow keys, Page Up / Page Down). A guide beside
+the palette lists every word it understands; click one to type it, Ctrl+H hides it.
 
 It also finds your **open windows** (type part of the title or app name to jump to it, even if it's minimized or
 on another screen) and every **installed app** (type `calc`, press Enter, and Calculator opens).
@@ -95,6 +96,14 @@ File Explorer or the file's usual app.
   shows the last minute as small graphs.
 - **Live graphs (v0.22):** "graphs" (or "Show live graphs" in Boost) opens a window with CPU and memory over the last
   few minutes, stacked by app so the hogs stand out, and ranked bars of what's using the most right now.
+- **Network watch (v0.23):** `net` shows live download and upload with the last minute as graphs, and which apps are
+  online (connections and how many places). Enter on an app lists where it's connected, with host names. Each app's own
+  speed shows when Knack runs as administrator (Windows only gives that to admin, and only for TCP).
+- **Duplicate finder (v0.23):** `dupes` finds files you have more than once in Desktop, Documents, Downloads, Pictures,
+  Videos and Music (`dupes D:\` looks somewhere else). Every byte is compared; app, game and Windows folders are
+  skipped. Recycle all extra copies (keeps the oldest), or open a set and keep the one you want.
+- **Downloads tidy (v0.23):** `tidy` shows Downloads by kind and age, and clears old installers, zips you've already
+  unpacked and unfinished downloads in one go. Everything goes to the Recycle Bin.
 - **Settings jumps:** type `bluetooth`, `display`, `default apps`, `mic`, `env`, `device manager`… and Enter opens that
   exact page of Windows Settings, or the classic tool (about 100 of them).
 
@@ -186,3 +195,10 @@ writes `latest.json`, commits, tags, pushes and creates the release. `KNACK_UPDA
 - `Zones/LayoutViews.cs`: layout thumbnails and the drag-to-resize editor.
 - `MainWindow.xaml`, `Theme.xaml`: UI theme (pure black, glass cards, orange #f28c28).
 - `App.xaml.cs`: single instance, tray icon, `--tray` / `--snapshot` args.
+
+## Feedback
+
+Found a bug or have an idea? In the palette type `bug` or `idea` (or use **Send feedback…** in the tray menu). Knack
+fills in a GitHub issue for you, with its version and the last error (names and addresses taken out). No GitHub
+account? Choose **Copy instead** and send the text any way you like. You can also open an issue directly at
+https://github.com/f0x-two/knack/issues.

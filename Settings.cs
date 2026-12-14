@@ -41,6 +41,8 @@ public sealed class AppSettings
     public List<Bookmark> Bookmarks { get; set; } = new();
     /// <summary>Tapping the Windows key on its own opens the palette instead of Start.</summary>
     public bool WinKeyOpensPalette { get; set; }
+    /// <summary>Show the guide of everything you can type beside the palette (Ctrl+H in the palette toggles it).</summary>
+    public bool PaletteGuide { get; set; } = true;
     /// <summary>Palette rows pinned to the top, in order.</summary>
     public List<Favourite> Favourites { get; set; } = new();
     /// <summary>Boost switched the power plan from this one; turning Boost off goes back to it.</summary>

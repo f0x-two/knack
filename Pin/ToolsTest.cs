@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace Knack.Tools;
+
+/// <summary>`--test-tools out.txt`: net, dupes, tidy and feedback on this PC, read-only except for throwaway files
+/// it makes (and recycles) in a temp folder.</summary>
+internal static class ToolsTest
+{
+    public static void Run(string outFile)
+    {
+        var lines = new List<string>();
+        int fails = 0;
+        void Check(string name, bool ok, string detail = "") { if (!ok) fails++; lines.Add($"{(ok ? "ok  " : "FAIL")} {name}{(detail.Length > 0 ? " · " + detail : "")}"); }
+
+        // net
+        var net = NetWatch.TestLines();
+        lines.AddRange(net.Select(l => "     " + l));
+        Check("net: reads connections", net.Any(l => l.StartsWith("connections=")) && !net.Any(l => l.Contains("connections=0 ")));
+
+        // dupes: three copies of one file, a different file of the same size, and a small file
+        var tmp = Path.Combine(Path.GetTempPath(), "knack-dupes-test");
+        if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        Directory.CreateDirectory(Path.Combine(tmp, "b"));
+        Directory.CreateDirectory(Path.Combine(tmp, "node_modules"));
+        var data = new byte[3 << 20]; new Random(1).NextBytes(data);
+        var other = (byte[])data.Clone(); other[(2 << 20) + 5] ^= 0xFF; // same size, same start and end, one byte differs in the middle
+        File.WriteAllBytes(Path.Combine(tmp, "a.bin"), data);
+        File.WriteAllBytes(Path.Combine(tmp, "b", "a copy.bin"), data);
+        File.WriteAllBytes(Path.Combine(tmp, "b", "third.dat"), data);
+        File.WriteAllBytes(Path.Combine(tmp, "near-miss.bin"), other);
+        File.WriteAllBytes(Path.Combine(tmp, "node_modules", "skipped.bin"), data);
+        File.WriteAllBytes(Path.Combine(tmp, "small.txt"), new byte[100]);
+        var sets = Dupes.Find(new[] { tmp }, default);
+        Check("dupes: finds one set of three", sets.Count == 1 && sets[0].Files.Count == 3, string.Join(" | ", sets.Select(s => string.Join(", ", s.Files.Select(f => f.Name)))));
+        Check("dupes: a file differing by one byte isn't a copy", sets.All(s => s.Files.All(f => f.Name != "near-miss.bin")));
+        Check("dupes: skips app folders", sets.All(s => s.Files.All(f => !f.FullName.Contains("node_modules"))));
+        Check("dupes: wasted = size × extra copies", sets.Count == 1 && sets[0].Wasted == 2L * (3 << 20));
+        int recycled = SpaceFinder.RecycleFiles(sets[0].Files.Skip(1).Select(f => f.FullName));
+        Check("dupes: extra copies go to the Recycle Bin", recycled == 2 && File.Exists(Path.Combine(tmp, "a.bin")), $"{recycled} recycled");
+        Check("recycle refuses Windows' files", SpaceFinder.RecycleFiles(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe") }) == 0);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var roots = Dupes.DefaultFolders();
+        var real = Dupes.Find(roots, default);
+        lines.Add($"     your folders ({roots.Count}): {real.Count} sets, {SpaceFinder.Size(real.Sum(s => s.Wasted))} wasted, {sw.ElapsedMilliseconds} ms");
+        Directory.Delete(tmp, true);
+
+        // tidy
+        var dl = Tidy.DownloadsFolder();
+        Check("tidy: finds Downloads", Directory.Exists(dl));
+        sw.Restart();
+        var entries = Tidy.Read(dl, default);
+        lines.Add($"     Downloads: {entries.Count} items, {SpaceFinder.Size(entries.Sum(e => e.Bytes))}, {sw.ElapsedMilliseconds} ms · " +
+                  string.Join(", ", Tidy.Kinds.Select(k => (k.Name, n: entries.Count(e => e.Kind == k))).Where(x => x.n > 0).Select(x => $"{x.Name} {x.n}")));
+        Check("tidy: kinds by extension", Tidy.KindOf("x.MSI").Key == "installers" && Tidy.KindOf("a.tar.gz").Key == "archives" && Tidy.KindOf("v.mkv").Key == "videos" && Tidy.KindOf("q.weird").Key == "other");
+        var fake = new List<Tidy.Entry>
+        {
+            new("x\\pack.zip", "pack.zip", 1, DateTime.Now, Tidy.KindOf("pack.zip"), false),
+            new("x\\pack", "pack", 1, DateTime.Now, Tidy.Kinds.First(k => k.Key == "folders"), true),
+            new("x\\lone.zip", "lone.zip", 1, DateTime.Now, Tidy.KindOf("lone.zip"), false),
+        };
+        Check("tidy: zip with a folder of its name counts as unpacked", Tidy.Unpacked(fake[0], fake) && !Tidy.Unpacked(fake[2], fake));
+        Check("tidy: ages read naturally", Tidy.Age(DateTime.Now.AddDays(-3)) == "3 days old" && Tidy.Age(DateTime.Now.AddDays(-70)) == "2 months old");
+
+        // feedback
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var scrubbed = Feedback.Scrub($"at {home}\\x.cs on {Environment.MachineName} by {Environment.UserName} from 192.168.1.20");
+        Check("feedback: names and addresses taken out", !scrubbed.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) &&
+              !scrubbed.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase) && !scrubbed.Contains("192.168"), scrubbed);
+        var info = Feedback.SystemInfo();
+        Check("feedback: system info has no names", !info.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) && info.StartsWith("Knack "), info.Split('\n')[0]);
+
+        lines.Insert(0, fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
+        File.WriteAllLines(outFile, lines);
+    }
+}

@@ -78,7 +78,7 @@ internal static class Boost
     static readonly Dictionary<string, string> labels = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>"Discord" rather than "Discord", "Google Chrome" rather than "chrome": the program's own description.</summary>
-    static string Label(string name, int pid)
+    internal static string Label(string name, int pid)
     {
         lock (labels)
         {

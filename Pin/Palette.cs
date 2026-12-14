@@ -99,7 +99,7 @@ internal sealed class Palette : IDisposable
         Action<string, Action<List<Item>>, System.Threading.CancellationToken> Fill, int PauseMs = 0, bool Live = false);
 
     static Source[]? sources;
-    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source };
+    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source };
 
     public static Source? SourceFor(string text, out string query)
     {
@@ -236,6 +236,16 @@ internal sealed class Palette : IDisposable
             "startup boot start with windows slow startup autostart launch at login cleaner", Fill: "startup "));
         list.Add(new("Space finder: what's filling your drives", "Biggest folders first · go in, open in Explorer, recycle", "", () => { },
             "space disk drive storage full free up big large folders size cleanup", Fill: "space "));
+        list.Add(new("Network watch: what's using your internet", "Live download and upload, and which apps are online", "", () => { },
+            "net network internet bandwidth wifi download upload traffic connections online data usage", Fill: "net "));
+        list.Add(new("Duplicate finder: files you have twice", "Same files under different names · frees space · to the Recycle Bin", "", () => { },
+            "dupes duplicates duplicate copies same identical files clean free space", Fill: "dupes "));
+        list.Add(new("Tidy Downloads", "Your Downloads by kind and age · clear old installers and unpacked zips", "", () => { },
+            "tidy downloads clean cleanup clutter old installers zips organise organize", Fill: "tidy "));
+        list.Add(new("Send feedback: report a bug", "Something not working? Tell the maker", "", () => Feedback.Open(true),
+            "feedback bug report problem broken issue crash help contact", Id: "feedback-bug"));
+        list.Add(new("Send feedback: suggest a feature", "An idea for Knack? Send it", "", () => Feedback.Open(false),
+            "feedback idea feature request suggest suggestion wish contact", Id: "feedback-idea"));
         list.Add(new("Live graphs: what's hogging your PC", "CPU and memory by app over the last few minutes", "", () => BoostGraphs.Open(),
             "graphs chart hog hogging resource monitor cpu memory ram usage performance", Id: "boostgraphs"));
         list.Add(new("Space map: your drive as boxes", "Like WinDirStat · every folder sized by what it holds · click to go in", "", () => SpaceMap.Open(null),
@@ -362,7 +372,7 @@ internal sealed class PaletteWindow : Window
         ShowInTaskbar = false;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.Height;
-        Width = 640;
+        Width = SettingsStore.Current.PaletteGuide ? 640 + GuideWidth : 640;
         Title = "Knack palette";
         Left = -32000; Top = -32000;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
@@ -373,7 +383,7 @@ internal sealed class PaletteWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
-            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { scroller, empty, footer } } } },
+            Child = Layout(new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { scroller, empty, footer } } } }),
         };
         scroller.Content = rows;
 
@@ -383,6 +393,41 @@ internal sealed class PaletteWindow : Window
         Closing += (_, _) => { closing = true; sourceRun?.Cancel(); };
         Deactivated += (_, _) => { if (!running && !closing) Close(); };
         Render();
+    }
+
+    const double GuideWidth = 300;
+    ScrollViewer? guide;
+
+    /// <summary>The search and list on the left, the guide of everything you can type on the right.</summary>
+    FrameworkElement Layout(FrameworkElement main)
+    {
+        main.VerticalAlignment = VerticalAlignment.Top; // its own height, not the guide's
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        guide = new ScrollViewer
+        {
+            Width = GuideWidth - 10, Margin = new Thickness(10, 0, 0, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false,
+            BorderBrush = (Brush)Application.Current.FindResource("Hairline"), BorderThickness = new Thickness(1, 0, 0, 0), MinHeight = 380,
+            Content = PaletteGuide.Build(t => { box.Text = t; box.CaretIndex = box.Text.Length; box.Focus(); }, () => Feedback.Open(true)),
+            Visibility = SettingsStore.Current.PaletteGuide ? Visibility.Visible : Visibility.Collapsed,
+        };
+        // As tall as the list beside it (it scrolls), so a short list doesn't make a tall palette.
+        guide.SetBinding(HeightProperty, new System.Windows.Data.Binding("ActualHeight") { Source = main });
+        Grid.SetColumn(guide, 1);
+        grid.Children.Add(main);
+        grid.Children.Add(guide);
+        return grid;
+    }
+
+    void ToggleGuide()
+    {
+        if (guide == null) return;
+        bool show = guide.Visibility != Visibility.Visible;
+        guide.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Width = show ? 640 + GuideWidth : 640;
+        Left += show ? -GuideWidth / 2 : GuideWidth / 2;
+        if (!SettingsStore.Demo) { SettingsStore.Current.PaletteGuide = show; SettingsStore.Save(); }
     }
 
     /// <summary>Show it centred near the top of the screen the user was working on, and take focus.</summary>
@@ -475,6 +520,7 @@ internal sealed class PaletteWindow : Window
     {
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         if (ctrl && e.Key == Key.P) { TogglePin(); e.Handled = true; return; }
+        if (ctrl && e.Key == Key.H) { ToggleGuide(); e.Handled = true; return; }
         if (ctrl && e.Key is Key.Up or Key.Down && box.Text.Trim().Length == 0 && selected < shown.Count && Favourites.IsPinned(shown[selected]))
         {
             var item = shown[selected];

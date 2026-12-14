@@ -124,6 +124,15 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        int ttools = Array.FindIndex(e.Args, a => a.Equals("--test-tools", StringComparison.OrdinalIgnoreCase));
+        if (ttools >= 0 && ttools + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            try { Tools.ToolsTest.Run(e.Args[ttools + 1]); }
+            catch (Exception x) { System.IO.File.WriteAllText(e.Args[ttools + 1], "CRASHED " + x); }
+            Shutdown();
+            return;
+        }
         int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
         if (tfiles >= 0 && tfiles + 1 < e.Args.Length)
         {
@@ -391,6 +400,7 @@ public partial class App : Application
         menu.Items.Add(spot);
         menu.Items.Add(new Forms.ToolStripMenuItem("Quick palette…", null, (_, _) => Palette?.Open()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Media controls", null, (_, _) => Media?.Toggle()));
+        menu.Items.Add(new Forms.ToolStripMenuItem("Send feedback…", null, (_, _) => Tools.Feedback.Open(true)));
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
         var scenes = new Forms.ToolStripMenuItem("Scenes");

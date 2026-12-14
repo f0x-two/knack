@@ -234,6 +234,25 @@ internal static class SpaceFinder
         return ok;
     }
 
+    /// <summary>Files to the Recycle Bin in one go (never deleted outright). Files inside Windows' own folders and
+    /// Program Files are skipped. Returns how many are gone afterwards.</summary>
+    internal static int RecycleFiles(IEnumerable<string> paths)
+    {
+        string F(Environment.SpecialFolder f) => Environment.GetFolderPath(f).TrimEnd('\\');
+        var never = new[] { F(Environment.SpecialFolder.Windows), F(Environment.SpecialFolder.ProgramFiles), F(Environment.SpecialFolder.ProgramFilesX86),
+                            F(Environment.SpecialFolder.CommonApplicationData) }.Where(p => p.Length > 0).Select(p => p + "\\").ToArray();
+        var list = paths.Where(p => File.Exists(p) && !never.Any(n => p.StartsWith(n, StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Count == 0 || SettingsStore.Demo) return 0;
+        var op = new SHFILEOPSTRUCT
+        {
+            wFunc = 3, // FO_DELETE
+            pFrom = string.Join("\0", list) + "\0\0",
+            fFlags = 0x0040 | 0x0010 | 0x4000 | 0x0400, // ALLOWUNDO | NOCONFIRMATION | WANTNUKEWARNING | NOERRORUI
+        };
+        SHFileOperation(ref op);
+        return list.Count(p => !File.Exists(p));
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHFILEOPSTRUCT
     {
