@@ -1,7 +1,7 @@
 # Live test for Pin & fade with the default shortcuts: opens a test window, presses Ctrl+Win+Alt+P, scrolls down
 # twice with Ctrl+Win+Alt held over it, checks it is topmost and faded, then unpins and closes it.
 # Runs the given exe in place of the installed Knack and restarts the installed one afterwards.
-param([string]$Exe = "$env:LOCALAPPDATA\Knack\Knack.exe")
+param([string]$Exe = "$env:LOCALAPPDATA\Knack\Knack.exe", [string]$Shot = "")
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -74,6 +74,14 @@ try {
   Mods-Up
   Start-Sleep -Milliseconds 300
   Report $h 'after 2 scrolls down'
+  if ($Shot) {
+    Add-Type -AssemblyName System.Drawing
+    $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+    $bmp.Save($Shot); $g.Dispose(); $bmp.Dispose()
+    "screenshot: $Shot"
+  }
 
   Focus-Test $h
   Mods-Down; [P]::Down(0x50); [P]::Up(0x50); Mods-Up

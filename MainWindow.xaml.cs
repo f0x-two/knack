@@ -368,7 +368,7 @@ public partial class MainWindow : Window
         }
     }
 
-    Border HomeRow(string name, string detail, Button? action, bool home)
+    Border HomeRow(string name, string detail, FrameworkElement? action, bool home)
     {
         var dock = new DockPanel();
         if (action != null)
@@ -427,11 +427,20 @@ public partial class MainWindow : Window
             bool pinned = pin!.IsPinned(h);
             int pct = (int)Math.Round(pin.AlphaOf(h) / 255.0 * 100);
             string detail = (pinned ? "Pinned on top" : "Not pinned") + (pct < 100 ? $" · faded to {pct}%" : "");
-            var reset = new Button { Content = "Back to normal" };
             var hwnd = h;
+            var reset = new Button { Content = "Back to normal", Margin = new Thickness(12, 0, 0, 0) };
             reset.Click += (_, _) => { pin.Unpin(hwnd); pin.SetAlpha(hwnd, 255); BuildPinList(); };
+            var label = new TextBlock { Text = $"{pct}%", Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            var slider = new Slider { Minimum = 20, Maximum = 100, Value = pct, Width = 180, VerticalAlignment = VerticalAlignment.Center, SmallChange = 5, LargeChange = 10 };
+            slider.ValueChanged += (_, e) =>
+            {
+                pin.SetAlpha(hwnd, (int)Math.Round(e.NewValue / 100.0 * 255));
+                label.Text = $"{(int)e.NewValue}%";
+            };
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, slider, reset } };
             var title = Native.TitleOf(h);
-            PinList.Children.Add(HomeRow(title.Length > 0 ? title : "(untitled window)", detail, reset, pinned));
+            detail = pinned ? "Pinned on top" : "Not pinned";
+            PinList.Children.Add(HomeRow(title.Length > 0 ? title : "(untitled window)", detail, controls, pinned));
         }
     }
 

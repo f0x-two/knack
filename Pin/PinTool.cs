@@ -61,10 +61,17 @@ internal sealed class PinTool : IDisposable
         {
             handled = true;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
-            if (IsTarget(fg)) Toggle(fg);
+            if (IsTarget(fg))
+            {
+                Toggle(fg);
+                Hud.ShowMessage(fg, "Pin", IsPinned(fg) ? "Pinned on top" : "Unpinned");
+            }
         }
         return IntPtr.Zero;
     }
+
+    PinHud? hud;
+    PinHud Hud => hud ??= new PinHud();
 
     static bool IsTarget(IntPtr hwnd) =>
         hwnd != IntPtr.Zero && Native.IsWindowVisible(hwnd) &&
@@ -196,7 +203,11 @@ internal sealed class PinTool : IDisposable
             {
                 int delta = (short)(info.mouseData >> 16);
                 SetAlpha(win, AlphaOf(win) + Math.Sign(delta) * Step);
-                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Changed?.Invoke());
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    Hud.ShowOpacity(win, AlphaOf(win));
+                    Changed?.Invoke();
+                });
                 return new IntPtr(1); // swallow the scroll so the window underneath doesn't scroll too
             }
         }
@@ -210,5 +221,6 @@ internal sealed class PinTool : IDisposable
         ResetAll();
         Native.UnregisterHotKey(hotkeys.Handle, IdPin);
         hotkeys.Dispose();
+        hud?.Close();
     }
 }
