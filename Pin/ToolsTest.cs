@@ -76,7 +76,7 @@ internal static class ToolsTest
         const string fakeName = "Knack Test App Zq";
         var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), fakeName + ".lnk");
         bool Listed() => WindowSearch.Apps.Any(a => a.Name == fakeName);
-        bool WaitFor(Func<bool> ok) { for (int i = 0; i < 60 && !ok(); i++) System.Threading.Thread.Sleep(500); return ok(); }
+        bool WaitFor(Func<bool> ok) { for (int i = 0; i < 90 && !ok(); i++) System.Threading.Thread.Sleep(500); return ok(); }
         int changes = 0;
         Action counted = () => changes++;
         WindowSearch.AppsChanged += counted;

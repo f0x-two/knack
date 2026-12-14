@@ -154,6 +154,15 @@ internal sealed class Palette : IDisposable
             return rest;
         }
         var results = Filter(all, query);
+        int exact = results.Count;
+        if (results.Count < 3) // few or no exact hits: try what was probably meant before offering a web search
+        {
+            var close = Typos.Close(all, query).Where(i => !results.Contains(i)).ToList();
+            if (close.Count > 0 && results.Count == 0) results.Add(Info($"No exact match for \"{query.Trim()}\"", "Closest matches below · the web search is last"));
+            results.AddRange(close);
+        }
+        if (Typos.Mode(query) is { } fixedMode && (query.Trim().Contains(' ') || query.EndsWith(' ') || exact == 0)) // "boot" alone finds boot things, not boost
+            results.Insert(0, new($"Did you mean \"{fixedMode.Trim()}\"?", "Enter fixes the typo", "", () => { }, Fill: fixedMode, Id: NoPin));
         if (WebSearch.PrefixItem(query) is { } site) results.Insert(0, site);
         else if (WebSearch.AnyItem(query) is { } any) results.Insert(Math.Min(results.Count, MaxShownRows - 1), any);
         return results;
@@ -503,7 +512,7 @@ internal sealed class PaletteWindow : Window
         if (!(keepSelection && src != null)) // a refresh keeps the old rows until the new ones arrive
         {
             shown = Palette.Search(all, text);
-            selected = keepSelection ? Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1)) : 0;
+            selected = keepSelection ? Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1)) : Palette.FirstUseful(shown); // past a "no exact match" line
         }
         confirming = null;
         confirmItem = null;

@@ -131,6 +131,7 @@ public static class WindowSearch
 
     static readonly List<FileSystemWatcher> startWatchers = new();
     static Timer? settle;
+    static readonly List<Timer> later = new(); // kept alive until they fire
 
     /// <summary>Watch the Start menu folders: a new or removed shortcut (most installers add one) re-reads the apps
     /// list a few seconds later, so a just-installed app is in the palette straight away.</summary>
@@ -149,11 +150,14 @@ public static class WindowSearch
             }
             catch { }
         }
-        // Installers write several files in a burst; wait for it to settle, then read (and once more, for slow ones).
+        // Installers write several files in a burst; wait for it to settle, then read. Windows can take a while to
+        // catch up (a removed app lingered 10+ s in testing), so read again at 10 s and 30 s.
         static void Soon()
         {
             settle?.Dispose();
-            settle = new Timer(_ => { AppsMayHaveChanged(); new Timer(_ => AppsMayHaveChanged(), null, 8000, Timeout.Infinite); }, null, 2500, Timeout.Infinite);
+            settle = new Timer(_ => AppsMayHaveChanged(), null, 2500, Timeout.Infinite);
+            foreach (var ms in new[] { 10_000, 30_000 }) later.Add(new Timer(_ => AppsMayHaveChanged(), null, ms, Timeout.Infinite));
+            if (later.Count > 20) later.RemoveRange(0, later.Count - 20);
         }
     }
 

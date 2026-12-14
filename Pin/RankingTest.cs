@@ -119,6 +119,22 @@ internal static class RankingTest
         empty = Palette.Search(all, "");
         Check("…but not after one use", empty[1] != steam, string.Join(" | ", empty.Take(3).Select(i => i.Name)));
 
+        // ---- typos ----
+        SearchHistory.ResetForTest();
+        var acts = Palette.Actions(IntPtr.Zero);
+        acts.Add(new Palette.Item("Notepad++", "Open this app", "", () => { }, Palette.AppTags));
+        acts.Add(new Palette.Item("Spotify", "Open this app", "", () => { }, Palette.AppTags));
+        string First(string q) { var r = Palette.Search(acts, q); return r.Count == 0 ? "(none)" : r[Palette.FirstUseful(r)].Name; }
+        string All(string q) => string.Join(" | ", Palette.Search(acts, q).Take(5).Select(i => i.Name));
+        foreach (var (typo, want) in new[] { ("restrat", "Restart"), ("notpad", "Notepad++"), ("spotfy", "Spotify"), ("shut dwon", "Shut down"),
+                                             ("emtpy bin", "Empty the Recycle Bin"), ("bost ", "Did you mean \"boost\"?"), ("tdiy ", "Did you mean \"tidy\"?"),
+                                             ("instal vlc", "Did you mean \"install vlc\"?"), ("bost", "Did you mean \"boost\"?"), ("setings", "") })
+            Check($"typo \"{typo}\" → {want}", First(typo).StartsWith(want), All(typo));
+        Check("a real word isn't \"corrected\": restart", First("restart").StartsWith("Restart") && !Palette.Search(acts, "restart").Any(i => i.Name.StartsWith("No exact")), All("restart"));
+        Check("a real word near a mode word isn't \"corrected\": boot", !First("boot").StartsWith("Did you mean"), All("boot"));
+        Check("nonsense still goes to the web", First("qzxv blorp").StartsWith("Search"), All("qzxv blorp"));
+        Check("distance counts a swap as one", Typos.Distance("restrat", "restart") == 1 && Typos.Distance("bost", "boost") == 1, "");
+
         lines.Insert(0, fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outPath, lines);
     }
