@@ -198,7 +198,9 @@ public partial class App : Application
 
         bool quiet = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (sceneName != null) { quiet = true; RunSceneNamed(sceneName); }
-        if (!quiet) ShowWindow();
+        // Updated while the window was open: bring it back on Settings, where the new version number shows.
+        if (Has("--open-settings")) OpenPage("settings");
+        else if (!quiet) ShowWindow();
     }
 
     /// <summary>`Knack.exe --uninstall`: from Settings → Apps, or the Uninstall button in Knack's own settings.</summary>

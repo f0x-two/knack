@@ -151,8 +151,11 @@ public static class Updater
             return;
         }
         var app = (App)Application.Current;
+        // If the Knack window is open (say, Update now in Settings), the new version reopens it; otherwise it comes
+        // back quietly in the tray. Either way it says so with a notification.
+        var show = app.WindowOpen ? "--open-settings" : "--tray";
         app.ReleaseSingleInstance();
-        Process.Start(new ProcessStartInfo(exe, $"--tray --updated {Current.ToString(3)}") { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(exe, $"{show} --updated {Current.ToString(3)}") { UseShellExecute = false });
         app.Quit();
     }
 
