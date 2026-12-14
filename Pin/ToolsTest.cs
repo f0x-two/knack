@@ -95,6 +95,16 @@ internal static class ToolsTest
         Check("health: emptying the bin asks first", hrows.Where(r => r.Tags == "health bin" && r.Hint != "Empty").All(r => r.Confirm != null));
         Check("health: in the palette", Palette.Search(Palette.Actions(IntPtr.Zero), "checkup").FirstOrDefault()?.Fill == "health ");
 
+        // themes (never saved: only reads and colour maths)
+        var trows = Themes.Rows();
+        Check("theme: every look and accent listed, all stay-open", trows.Count == 1 + Themes.Looks.Length + Themes.Tints.Length && trows.Skip(1).All(r => r.Stay));
+        Check("theme: readable text on accents", Themes.OnAccent(Themes.TintFor("orange")) == System.Windows.Media.Colors.Black &&
+              Themes.OnAccent(System.Windows.Media.Color.FromRgb(0x20, 0x30, 0x90)) == System.Windows.Media.Colors.White);
+        Check("theme: unknown ids fall back to Black + orange", Themes.LookFor("nope").Id == "black" && Themes.TintFor("nope") == Themes.Tints[0].Color);
+        Check("theme: in the palette", Palette.Search(Palette.Actions(IntPtr.Zero), "theme").FirstOrDefault()?.Fill == "theme " &&
+              true,
+              string.Join(" | ", new[] { "theme" }.Select(q => q + ": " + Palette.Search(Palette.Actions(IntPtr.Zero), q).FirstOrDefault()?.Name)));
+
         // uninstaller (reads the real list; the cleanup runs on throwaway folders)
         var apps = Uninstaller.Load();
         Check("uninstall: reads installed apps", apps.Count > 5, $"{apps.Count} apps · biggest: " + string.Join(", ", apps.OrderByDescending(a => a.Bytes).Take(3).Select(a => $"{a.Name} {SpaceFinder.Size(a.Bytes)}")));

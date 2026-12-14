@@ -99,7 +99,7 @@ internal sealed class Palette : IDisposable
         Action<string, Action<List<Item>>, System.Threading.CancellationToken> Fill, int PauseMs = 0, bool Live = false);
 
     static Source[]? sources;
-    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source, Health.Source, Uninstaller.Source, PhoneSend.Source };
+    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source, Health.Source, Uninstaller.Source, PhoneSend.Source, Themes.Source };
 
     public static Source? SourceFor(string text, out string query)
     {
@@ -255,6 +255,8 @@ internal sealed class Palette : IDisposable
             "send file phone mobile transfer share qr download android iphone", Fill: "send "));
         list.Add(new("PC health check", "One report card: drives, memory, startup, updates, Downloads, Recycle Bin · fix buttons", "", () => { },
             "health check checkup check-up report doctor scan status pc care problems fix optimise optimize tune up", Fill: "health "));
+        list.Add(new("Theme and accent colour", "Black, Graphite, Midnight, Forest, Light or match Windows · pick a highlight colour", "", () => { },
+            "theme themes look colour color colours colors dark mode light mode accent appearance skin style personalise personalize", Fill: "theme "));
         list.Add(new("Tidy Downloads", "Your Downloads by kind and age · clear old installers and unpacked zips", "", () => { },
             "tidy downloads clean cleanup clutter old installers zips organise organize", Fill: "tidy "));
         list.Add(new("Send feedback: report a bug", "Something not working? Tell the maker", "", () => Feedback.Open(true),
@@ -397,9 +399,9 @@ internal sealed class PaletteWindow : Window
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         empty.Foreground = (Brush)Application.Current.FindResource("Muted");
         footer.Foreground = (Brush)Application.Current.FindResource("Muted");
-        Content = new Border
+        Content = frame = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
+            Background = Themes.PanelBrush(),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
             Child = Layout(new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { scroller, empty, footer } } } }),
@@ -414,7 +416,27 @@ internal sealed class PaletteWindow : Window
         Action appsChanged = () => Dispatcher.BeginInvoke(() => { if (!closing) SwapApps(); });
         if (!SettingsStore.Demo) WindowSearch.AppsChanged += appsChanged;
         Closed += (_, _) => WindowSearch.AppsChanged -= appsChanged;
+        // A new theme picked from the palette ("theme"): re-colour in place, the palette stays open.
+        Action retheme = Retheme;
+        Themes.Changed += retheme;
+        Closed += (_, _) => Themes.Changed -= retheme;
         Deactivated += (_, _) => { if (!running && !closing) Close(); };
+        Render();
+    }
+
+    readonly Border frame;
+
+    void Retheme()
+    {
+        if (closing) return;
+        frame.Background = Themes.PanelBrush();
+        frame.BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong");
+        empty.Foreground = footer.Foreground = (Brush)Application.Current.FindResource("Muted");
+        if (guide != null)
+        {
+            guide.BorderBrush = (Brush)Application.Current.FindResource("Hairline");
+            guide.Content = PaletteGuide.Build(t => { box.Text = t; box.CaretIndex = box.Text.Length; box.Focus(); }, () => Feedback.Open(true));
+        }
         Render();
     }
 

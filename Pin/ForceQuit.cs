@@ -339,11 +339,11 @@ internal sealed class ForceQuitOverlay : Window
 
     internal static (Border border, TextBlock title, TextBlock note) MakeLabel(string app, string? refusal)
     {
-        var t = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+        var t = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Themes.Ink() };
         var n = new TextBlock { FontSize = 12, Margin = new Thickness(0, 2, 0, 0), Foreground = (Brush)Application.Current.FindResource("Muted") };
         var b = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
+            Background = Themes.PanelBrush(),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 8),
             Child = new StackPanel { Children = { t, n } },
@@ -356,7 +356,7 @@ internal sealed class ForceQuitOverlay : Window
     static void SetLabel(TextBlock t, TextBlock n, string app, string? refusal)
     {
         t.Text = refusal == null ? $"Click to force quit {app}" : refusal;
-        t.Foreground = refusal == null ? Brushes.White : (Brush)Application.Current.FindResource("Muted");
+        t.Foreground = refusal == null ? Themes.Ink() : (Brush)Application.Current.FindResource("Muted");
         var done = ForceQuit.LastResult != null ? ForceQuit.LastResult + " · " : "";
         n.Text = done + (refusal == null ? "Unsaved work in it is lost · Esc when you're done" : "Pick another window · Esc when you're done");
     }

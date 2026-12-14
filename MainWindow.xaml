@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:z="clr-namespace:Knack.Zones"
         Title="Knack" Width="1120" Height="820" MinWidth="820" MinHeight="560"
-        Background="{StaticResource Bg}" FontFamily="{StaticResource UiFont}" FontSize="14"
-        Foreground="{StaticResource Fg}" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Bg}" FontFamily="{StaticResource UiFont}" FontSize="14"
+        Foreground="{DynamicResource Fg}" WindowStartupLocation="CenterScreen"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
   <Grid>
     <Grid.ColumnDefinitions>
@@ -13,7 +13,7 @@
     </Grid.ColumnDefinitions>
 
     <!-- Sidebar -->
-    <Border BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,1,0" Padding="16,20">
+    <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,1,0" Padding="16,20">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,24">
           <Image Source="/Assets/Knack.ico" Width="28" Height="28" />
@@ -213,7 +213,7 @@
               <TextBlock Text="Scenes" Style="{StaticResource H1}" />
               <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
                          Text="Snap your apps into zones, then save that as a scene. Its shortcut starts any app that isn't running and puts every one back in its zone." />
-              <TextBlock x:Name="ScenesHint" Foreground="{StaticResource Accent}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+              <TextBlock x:Name="ScenesHint" Foreground="{DynamicResource Accent}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
           </DockPanel>
           <StackPanel x:Name="SceneList" />
@@ -275,6 +275,16 @@
         <!-- ============ Settings ============ -->
         <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
           <TextBlock Text="Settings" Style="{StaticResource H1}" Margin="0,0,0,20" />
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Look" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12"
+                         Text="Pick a theme and an accent colour. Knack changes straight away, palette and all. Type theme in the palette to try them from there." />
+              <WrapPanel x:Name="ThemeChoices" />
+              <TextBlock Text="Accent colour" Style="{StaticResource MutedText}" Margin="0,8,0,8" />
+              <WrapPanel x:Name="AccentChoices" />
+            </StackPanel>
+          </Border>
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <CheckBox x:Name="StartupOn" Style="{StaticResource Switch}" Content="Start Knack when I sign in" Click="Startup_Click" />

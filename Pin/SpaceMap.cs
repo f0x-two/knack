@@ -377,8 +377,8 @@ internal sealed class TreemapView : FrameworkElement
         return cushions[(colour, shade)] = g;
     }
 
-    static readonly Brush Frame = Charts.Brush(Colors.White, 0x10);
-    static readonly Pen Gap = new(Brushes.Black, 1);
+    static Brush Frame => Themes.Ink(0x10);
+    static Pen Gap => new(Themes.BgBrush, 1);
     static readonly Brush Text = Brushes.White;
     static readonly Brush TextShadow = Charts.Brush(Colors.Black, 0xA0);
 
@@ -386,7 +386,7 @@ internal sealed class TreemapView : FrameworkElement
     {
         boxes.Clear();
         var area = new Rect(0, 0, ActualWidth, ActualHeight);
-        dc.DrawRectangle(Brushes.Black, null, area);
+        dc.DrawRectangle(Themes.BgBrush, null, area);
         if (root == null) return;
         if (root.Bytes <= 0 || root.Kids.Count == 0)
         {

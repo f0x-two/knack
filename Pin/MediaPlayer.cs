@@ -320,7 +320,7 @@ internal sealed class MediaCard : Window
 
         Content = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
+            Background = Themes.PanelBrush(),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(14),
             Child = new StackPanel { Children = { top, bottom } },

@@ -60,6 +60,13 @@ internal static class Snapshot
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
         Save(w.SettingsPage, Path.Combine(folder, "settings-page-full.png"));
+        // Live switch: pick another look with the window open; it must re-colour without reopening (demo: never saved).
+        var (oldTheme, oldAccent) = (SettingsStore.Current.Theme, SettingsStore.Current.Accent);
+        Themes.Pick(theme: oldTheme == "light" ? "black" : "light", accent: oldAccent == "pink" ? "teal" : "pink");
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "settings-live-switch.png"));
+        Themes.Pick(theme: oldTheme, accent: oldAccent);
+        w.UpdateLayout();
 
         // The quick palette, acting on the (off-screen) Knack window, before and after typing.
         var self = new System.Windows.Interop.WindowInteropHelper(w).Handle;
@@ -68,7 +75,7 @@ internal static class Snapshot
         foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book",
                      "f budget", "f ", "f zzz", ":fire", ":heart", ":", "sym deg", "sym arrow", "sym shrug", "qr", "qr hello there", "kill", "frozen", "emoji", "recent", "phone", "find file", "index", "lock", "restart", "shut", "sleep", "screen", "bin", "fire", "spot",
                      "bluetooth", "display", "mic", "env", "default apps", "dark", "install", "install ", "install vlc", "updates", "updates ", "startup", "startup ", "startup steam",
-                     "space", "space ", "space C:\\", "space engineers", "boost", "boost ", "slow", "disk", "uninstall", "windirstat", "treemap", "graphs", "task manager", "net", "net ", "dupes", "dupes ", "health", "health ", "checkup", "uninstall", "uninstall ", "uninstall steam", "send", "send ", "send feedback", "send budget", "tidy", "tidy ", "tidy archives", "feedback", "bug", "idea", "network", "duplicates" })
+                     "space", "space ", "space C:\\", "space engineers", "boost", "boost ", "slow", "disk", "uninstall", "windirstat", "treemap", "graphs", "task manager", "net", "net ", "dupes", "dupes ", "health", "health ", "checkup", "uninstall", "uninstall ", "uninstall steam", "send", "send ", "send feedback", "send budget", "theme", "dark mode", "colours", "tidy", "tidy ", "tidy archives", "feedback", "bug", "idea", "network", "duplicates" })
             lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q, now: true).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
         // How bookmark targets are read: address with/without scheme, LAN address, quoted path, env var, junk.
@@ -78,7 +85,7 @@ internal static class Snapshot
             .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
         lines.Insert(1, "(arranged, nothing typed): " + string.Join(" | ", Tools.Palette.Search(items, "").Take(9).Select(i => i.Name + (Tools.Favourites.IsPinned(i) ? " ★" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
-        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth", "empty recycle bin", "health ", "uninstall ", "send " })
+        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth", "empty recycle bin", "health ", "uninstall ", "send ", "theme " })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();
@@ -207,7 +214,7 @@ internal static class Snapshot
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            dc.DrawRectangle(backdrop ?? Brushes.Black, null, new Rect(0, 0, wd, ht));
+            dc.DrawRectangle(backdrop ?? Themes.BgBrush, null, new Rect(0, 0, wd, ht));
             dc.DrawRectangle(new VisualBrush(e), null, new Rect(0, 0, wd, ht));
         }
         var bmp = new RenderTargetBitmap((int)wd, (int)ht, 96, 96, PixelFormats.Pbgra32);

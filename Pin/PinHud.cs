@@ -41,12 +41,12 @@ internal sealed class PinHud : Window
         full.Stroke = accent;
         center.Foreground = (Brush)Application.Current.FindResource("Fg");
 
-        var track = new Ellipse { Width = Dial, Height = Dial, StrokeThickness = Stroke, Stroke = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)) };
+        var track = new Ellipse { Width = Dial, Height = Dial, StrokeThickness = Stroke, Stroke = Themes.Ink(0x2E) };
         var dial = new Grid { Width = Dial, Height = Dial, Children = { track, full, arc, center } };
         Content = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x0A, 0x0A, 0x0A)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+            Background = Themes.PanelBrush(0xE6),
+            BorderBrush = Themes.Ink(0x26),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius((Dial + 18) / 2),
             Padding = new Thickness(8),

@@ -21,8 +21,8 @@ internal sealed class LayoutThumb : FrameworkElement
     public ZoneLayout? Layout { get => (ZoneLayout?)GetValue(LayoutProperty); set => SetValue(LayoutProperty, value); }
     public bool Selected { get => (bool)GetValue(SelectedProperty); set => SetValue(SelectedProperty, value); }
 
-    static readonly Brush Fill = Frozen(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
-    static readonly Brush HotFill = Frozen(Color.FromArgb(0x55, 0xF2, 0x8C, 0x28));
+    static Brush Fill => Themes.Ink(0x1F);
+    static Brush HotFill => Themes.Accent(0x55);
 
     static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
@@ -50,10 +50,10 @@ internal sealed class LayoutEditor : Grid
     double aspect = 32.0 / 9;
     public event Action? LayoutChanged;
 
-    static readonly Brush ZoneFill = Frozen(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-    static readonly Brush ZoneLine = Frozen(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
-    static readonly Brush Accent = Frozen(Color.FromRgb(0xF2, 0x8C, 0x28));
-    static readonly Brush Muted = Frozen(Color.FromRgb(0x8C, 0x8C, 0x8C));
+    static Brush ZoneFill => Themes.Ink(0x14);
+    static Brush ZoneLine => Themes.Ink(0x2E);
+    static Brush Accent => Themes.Accent();
+    static Brush Muted => (Brush)Application.Current.FindResource("Muted");
 
     static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 

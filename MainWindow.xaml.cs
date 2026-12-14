@@ -20,7 +20,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => Themes.TitleBar(new WindowInteropHelper(this).Handle);
+        Action retheme = () => { Themes.TitleBar(new WindowInteropHelper(this).Handle); if (IsLoaded) Refresh(); };
+        Themes.Changed += retheme;
+        Closed += (_, _) => Themes.Changed -= retheme;
         Editor.LayoutChanged += () => { SettingsStore.Save(); BuildLayoutList(); };
         VersionText.Text = "Version " + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0");
         Activated += (_, _) => Refresh();
@@ -75,6 +78,55 @@ public partial class MainWindow : Window
         if (sender is FrameworkElement { Tag: string id }) { SettingsStore.Current.SearchEngine = id; SettingsStore.Save(); }
     }
 
+    /// <summary>Settings → Look: a pill per theme and a round swatch per accent colour. Picking one changes Knack at once.</summary>
+    void BuildThemePicker()
+    {
+        var s = SettingsStore.Current;
+        ThemeChoices.Children.Clear();
+        foreach (var look in Themes.Looks)
+        {
+            var id = look.Id;
+            var shown = id == "system" ? Themes.LookFor("system") : look;
+            var dot = new Border
+            {
+                Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(shown.Bg), BorderBrush = Themes.Ink(0x55), BorderThickness = new Thickness(1),
+            };
+            var rb = new RadioButton
+            {
+                GroupName = "theme", Style = (Style)FindResource("Segment"), Margin = new Thickness(0, 0, 8, 8), ToolTip = look.Hint,
+                IsChecked = (s.Theme ?? "black") == id,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, new TextBlock { Text = look.Name, VerticalAlignment = VerticalAlignment.Center } } },
+            };
+            rb.Click += (_, _) => { if (!loading) Themes.Pick(theme: id); };
+            ThemeChoices.Children.Add(rb);
+        }
+        AccentChoices.Children.Clear();
+        foreach (var tint in Themes.Tints)
+        {
+            var id = tint.Id;
+            bool on = (s.Accent ?? "orange") == id;
+            var c = Themes.TintFor(id);
+            var swatch = new Border
+            {
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(c),
+                BorderBrush = on ? (Brush)FindResource("Fg") : Brushes.Transparent, BorderThickness = new Thickness(on ? 2.5 : 0),
+                Child = on ? new TextBlock { Text = "✓", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Themes.OnAccent(c)),
+                                             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
+            };
+            var b = new Button
+            {
+                Content = swatch, Padding = new Thickness(0), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Margin = new Thickness(0, 0, 10, 8),
+                ToolTip = tint.Name + (id == "windows" ? " (the accent colour picked in Windows)" : ""),
+            };
+            b.Click += (_, _) => Themes.Pick(accent: id);
+            AccentChoices.Children.Add(new StackPanel
+            {
+                Children = { b, new TextBlock { Text = tint.Name, FontSize = 11, Foreground = (Brush)FindResource("Muted"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -4, 10, 0) } },
+            });
+        }
+    }
+
     void AutoUpdate_Click(object sender, RoutedEventArgs e)
     {
         SettingsStore.Current.AutoUpdate = AutoUpdateOn.IsChecked == true;
@@ -97,6 +149,7 @@ public partial class MainWindow : Window
         WinKeyOn.IsChecked = s.WinKeyOpensPalette;
         foreach (var rb in new[] { EngGoogle, EngBing, EngDdg, EngBrave })
             rb.IsChecked = (string)rb.Tag == Tools.WebSearch.Engine.Id;
+        BuildThemePicker();
         ShowUpdateStatus();
         HowTo.Text = s.Activation == ZoneActivation.HoldShift
             ? "Drag a window and hold Shift to see the zones, then let go over one. Add Ctrl to stretch across zones."

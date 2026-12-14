@@ -34,7 +34,7 @@ internal sealed class ZoneOverlay : Window
     bool rendering;
     public bool Showing { get; private set; }
 
-    static readonly Color AccentColor = Color.FromRgb(0xF2, 0x8C, 0x28);
+    static Color AccentColor => Themes.AccentColor;
 
     public ZoneOverlay(ScreenInfo screen)
     {
@@ -226,8 +226,8 @@ internal sealed class ZoneGrid : FrameworkElement
     static readonly Brush ZoneFill = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0x14, 0x14, 0x14)));
     static readonly Pen ZonePen = Freeze(new Pen(new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)), 1.5));
     static readonly Brush Label = Freeze(new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)));
-    static readonly Brush HotFill = Freeze(new SolidColorBrush(Color.FromArgb(0x55, 0xF2, 0x8C, 0x28)));
-    static readonly Pen HotPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)), 3));
+    static Brush HotFill => Themes.Accent(0x55);
+    static Pen HotPen => Freeze(new Pen(Themes.Accent(), 3));
     static readonly Typeface Face = new(new FontFamily("Inter Variable, Inter, Segoe UI Variable Display, Segoe UI"),
         FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 

@@ -175,7 +175,7 @@ internal sealed class MiniViewWindow : Window
         ShowActivated = false;
         Left = -32000; Top = -32000; Width = 480; Height = 300;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
-        Background = new SolidColorBrush(Color.FromRgb(0x0A, 0x0A, 0x0A));
+        Background = Themes.PanelBrush(0xFF);
         BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong");
         BorderThickness = new Thickness(Border);
         // Borderless but still resizable from every edge; DWM keeps the rounded corners and shadow on Windows 11.

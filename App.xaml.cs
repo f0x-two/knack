@@ -209,6 +209,12 @@ public partial class App : Application
         {
             if (e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase))) SettingsStore.UseDemoDefaults();
             else SettingsStore.Load();
+            // Snapshots of other looks: --theme light --accent blue (never saved).
+            int th = Array.FindIndex(e.Args, a => a.Equals("--theme", StringComparison.OrdinalIgnoreCase));
+            int ac = Array.FindIndex(e.Args, a => a.Equals("--accent", StringComparison.OrdinalIgnoreCase));
+            if (th >= 0 && th + 1 < e.Args.Length) SettingsStore.Current.Theme = e.Args[th + 1];
+            if (ac >= 0 && ac + 1 < e.Args.Length) SettingsStore.Current.Accent = e.Args[ac + 1];
+            if (th >= 0 || ac >= 0) Themes.Apply();
             Snapshot.Run(e.Args[snap + 1]);
             Shutdown();
             return;
@@ -410,8 +416,9 @@ public partial class App : Application
             Visible = true,
         };
         var menu = new Forms.ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false, ShowCheckMargin = true };
-        menu.BackColor = Drawing.Color.FromArgb(18, 18, 18);
-        menu.ForeColor = Drawing.Color.FromArgb(242, 242, 242);
+        void TintMenu() { menu.BackColor = DarkColors.Bg; menu.ForeColor = DarkColors.Text; menu.Renderer = new DarkMenuRenderer(); }
+        TintMenu();
+        Themes.Changed += TintMenu;
         var open = new Forms.ToolStripMenuItem("Open Knack", null, (_, _) => ShowWindow()) { Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold) };
         var pause = new Forms.ToolStripMenuItem("Pause window zones", null, (_, _) =>
         {
@@ -526,20 +533,21 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    /// <summary>Black tray menu to match the app.</summary>
+    /// <summary>Tray menu in the app's theme (dark or light).</summary>
     sealed class DarkMenuRenderer : Forms.ToolStripProfessionalRenderer
     {
         public DarkMenuRenderer() : base(new DarkColors()) { RoundedEdges = false; }
 
         protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = Drawing.Color.FromArgb(242, 242, 242);
+            e.TextColor = DarkColors.Text;
             base.OnRenderItemText(e);
         }
 
         protected override void OnRenderItemCheck(Forms.ToolStripItemImageRenderEventArgs e)
         {
-            using var b = new Drawing.SolidBrush(Drawing.Color.FromArgb(242, 140, 40));
+            var a = Themes.AccentColor;
+            using var b = new Drawing.SolidBrush(Drawing.Color.FromArgb(a.R, a.G, a.B));
             var r = e.ImageRectangle;
             e.Graphics.FillEllipse(b, r.X + r.Width / 2 - 3, r.Y + r.Height / 2 - 3, 6, 6);
         }
@@ -547,9 +555,13 @@ public partial class App : Application
 
     sealed class DarkColors : Forms.ProfessionalColorTable
     {
-        static readonly Drawing.Color Bg = Drawing.Color.FromArgb(18, 18, 18);
-        static readonly Drawing.Color Hover = Drawing.Color.FromArgb(40, 40, 40);
-        static readonly Drawing.Color Line = Drawing.Color.FromArgb(48, 48, 48);
+        static bool L => Themes.IsLight;
+        static Drawing.Color Mix(System.Windows.Media.Color c, int toward, double f) =>
+            Drawing.Color.FromArgb((int)(c.R + (toward - c.R) * f), (int)(c.G + (toward - c.G) * f), (int)(c.B + (toward - c.B) * f));
+        internal static Drawing.Color Bg => L ? Drawing.Color.FromArgb(252, 252, 252) : Mix(Themes.Current.Panel, 255, 0.04);
+        static Drawing.Color Hover => L ? Drawing.Color.FromArgb(232, 232, 232) : Mix(Themes.Current.Panel, 255, 0.12);
+        static Drawing.Color Line => L ? Drawing.Color.FromArgb(220, 220, 220) : Mix(Themes.Current.Panel, 255, 0.16);
+        internal static Drawing.Color Text => L ? Drawing.Color.FromArgb(22, 22, 22) : Drawing.Color.FromArgb(242, 242, 242);
         public override Drawing.Color ToolStripDropDownBackground => Bg;
         public override Drawing.Color MenuBorder => Line;
         public override Drawing.Color MenuItemBorder => Hover;

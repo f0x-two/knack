@@ -50,6 +50,10 @@ public sealed class AppSettings
     public List<Favourite> Favourites { get; set; } = new();
     /// <summary>Boost switched the power plan from this one; turning Boost off goes back to it.</summary>
     public Guid? BoostPreviousPlan { get; set; }
+    /// <summary>Theme id from <see cref="Themes.Looks"/> (black, graphite, midnight, forest, light, system).</summary>
+    public string Theme { get; set; } = "black";
+    /// <summary>Accent id from <see cref="Themes.Tints"/> (orange, blue… or windows).</summary>
+    public string Accent { get; set; } = "orange";
 }
 
 /// <summary>A pinned palette row. Key matches the row; files and emoji also keep what's needed to show them again.</summary>
@@ -114,10 +118,11 @@ public static class SettingsStore
         }
         catch { Current = new AppSettings(); }
         if (Current.Layouts.Count == 0) Current.Layouts = ZoneLayout.Presets();
+        Themes.Apply();
     }
 
     /// <summary>Snapshots for the website: fresh default settings in memory (never saved), so no personal apps show.</summary>
-    public static void UseDemoDefaults() { Demo = true; Current = new AppSettings(); }
+    public static void UseDemoDefaults() { Demo = true; Current = new AppSettings(); Themes.Apply(); }
     /// <summary>Demo snapshots: no real settings, and nothing from this PC (open windows, installed apps) on screen.</summary>
     public static bool Demo { get; private set; }
 

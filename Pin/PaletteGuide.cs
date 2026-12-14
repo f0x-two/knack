@@ -42,6 +42,7 @@ internal static class PaletteGuide
             new("updates", "Update your apps", "updates "),
             new("startup", "What starts with Windows", "startup "),
             new("bluetooth", "Jump to any Settings page", "bluetooth"),
+            new("theme", "Change Knack's colours", "theme "),
         }),
         ("In the list", new Entry[]
         {
@@ -67,7 +68,7 @@ internal static class PaletteGuide
             panel.Children.Add(new TextBlock { Text = section.ToUpperInvariant(), FontSize = 10, Foreground = muted, Margin = new Thickness(8, 10, 0, 3) });
             foreach (var e in Keys(entries))
             {
-                var word = new TextBlock { Text = e.Word, FontFamily = mono, FontSize = 12, Foreground = e.Fill != null ? accent : Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
+                var word = new TextBlock { Text = e.Word, FontFamily = mono, FontSize = 12, Foreground = e.Fill != null ? accent : Themes.Ink(), TextTrimming = TextTrimming.CharacterEllipsis };
                 var what = new TextBlock { Text = e.What, FontSize = 11, Foreground = muted, TextWrapping = TextWrapping.Wrap };
                 var row = new Border
                 {

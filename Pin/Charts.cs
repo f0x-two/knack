@@ -27,7 +27,7 @@ internal static class Charts
     /// <summary>A line over time, 0–<paramref name="max"/>, with a soft fill under it.</summary>
     public static FrameworkElement Sparkline(IReadOnlyList<double> values, double width, double height, Color color, double max = 100)
     {
-        var c = new Canvas { Width = width, Height = height, ClipToBounds = true, Background = Brush(Colors.White, 0x0C) };
+        var c = new Canvas { Width = width, Height = height, ClipToBounds = true, Background = Themes.Ink(0x0C) };
         if (values.Count < 2) return c;
         double step = width / (values.Count - 1);
         var pts = new PointCollection(values.Select((v, i) => new Point(i * step, height - Math.Clamp(v / max, 0, 1) * (height - 2) - 1)));
@@ -40,9 +40,9 @@ internal static class Charts
     /// <summary>Several series stacked over time (CPU per app, memory per app). Each series is one value per sample.</summary>
     public static FrameworkElement StackedArea(IReadOnlyList<(Color Color, double[] Values)> series, int samples, double width, double height, double max)
     {
-        var c = new Canvas { Width = width, Height = height, ClipToBounds = true, Background = Brush(Colors.White, 0x08) };
+        var c = new Canvas { Width = width, Height = height, ClipToBounds = true, Background = Themes.Ink(0x08) };
         for (int g = 1; g < 4; g++) // quarter lines
-            c.Children.Add(new Line { X1 = 0, X2 = width, Y1 = height * g / 4, Y2 = height * g / 4, Stroke = Brush(Colors.White, 0x12), StrokeThickness = 1 });
+            c.Children.Add(new Line { X1 = 0, X2 = width, Y1 = height * g / 4, Y2 = height * g / 4, Stroke = Themes.Ink(0x12), StrokeThickness = 1 });
         if (samples < 2 || max <= 0) return c;
         double step = width / (samples - 1);
         var below = new double[samples];
@@ -64,7 +64,7 @@ internal static class Charts
     public static FrameworkElement Bar(double share, Brush fill, double height = 4)
     {
         share = Math.Clamp(share, 0, 1);
-        var g = new Grid { Height = height, Background = Brush(Colors.White, 0x1E) };
+        var g = new Grid { Height = height, Background = Themes.Ink(0x1E) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(share, 0.004), GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share + 0.0001, GridUnitType.Star) });
         g.Children.Add(new Border { Background = fill, CornerRadius = new CornerRadius(height / 2) });
@@ -135,7 +135,7 @@ internal class ToolWindow : Window
         MinWidth = 520; MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
-        Foreground = Brushes.White;
+        Foreground = Themes.Ink();
         var close = new Button { Content = new TextBlock { Text = "\uE8BB", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11 }, Padding = new Thickness(0), Width = 32, Height = 28, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Close (Esc)" };
         close.Click += (_, _) => Close();
         var header = new DockPanel { Margin = new Thickness(4, 0, 0, 10), Background = Brushes.Transparent };
@@ -151,7 +151,7 @@ internal class ToolWindow : Window
         root.Children.Add(Body);
         Content = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF4, 0x0A, 0x0A, 0x0A)),
+            Background = Themes.PanelBrush(0xF4),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 12, 14, 14),
             Child = root,
@@ -162,6 +162,6 @@ internal class ToolWindow : Window
     protected static TextBlock Label(string text, double size = 12, bool muted = true) => new()
     {
         Text = text, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis,
-        Foreground = muted ? (Brush)Application.Current.FindResource("Muted") : Brushes.White,
+        Foreground = muted ? (Brush)Application.Current.FindResource("Muted") : Themes.Ink(),
     };
 }
