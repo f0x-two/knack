@@ -32,6 +32,18 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // A bug in one tool (a pop-up, a button) shouldn't take the whole tray app down: log it and carry on.
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            try
+            {
+                var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Knack");
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "errors.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex.Exception}\n\n");
+            }
+            catch { }
+            ex.Handled = true;
+        };
 
         int snap = Array.FindIndex(e.Args, a => a.Equals("--snapshot", StringComparison.OrdinalIgnoreCase));
         int otest = Array.FindIndex(e.Args, a => a.Equals("--overlay-test", StringComparison.OrdinalIgnoreCase));

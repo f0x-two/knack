@@ -164,7 +164,7 @@ internal sealed class PaletteWindow : Window
     readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(12, 10, 12, 10) };
     readonly StackPanel rows = new();
     readonly TextBlock empty = new() { Text = "Nothing matches.", Margin = new Thickness(14, 10, 14, 6), Visibility = Visibility.Collapsed };
-    bool running;
+    bool running, closing;
 
     public PaletteWindow(IntPtr prev, List<Palette.Item> items)
     {
@@ -200,7 +200,9 @@ internal sealed class PaletteWindow : Window
 
         box.TextChanged += (_, _) => { shown = Palette.Filter(all, box.Text); selected = 0; Render(); };
         PreviewKeyDown += OnKey;
-        Deactivated += (_, _) => { if (!running) Close(); };
+        // Closing deactivates the window too; calling Close() again mid-close throws and used to crash Knack.
+        Closing += (_, _) => closing = true;
+        Deactivated += (_, _) => { if (!running && !closing) Close(); };
         Render();
     }
 
