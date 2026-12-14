@@ -671,6 +671,7 @@ public partial class MainWindow : Window
             if (clash != null) warn = "Same keys as: " + clash.Name;
             else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true) || (a.Id == "spotlight" && App.Spot?.HotkeyProblem == true) ||
                 (a.Id == "palette" && App.Palette?.HotkeyProblem == true) ||
+                (a.Id == "update" && App.Palette?.UpdateHotkeyProblem == true) ||
                 (a.Id == "media" && App.Media?.HotkeyProblem == true)))
                 warn = "Another app already uses these keys";
 

@@ -52,6 +52,7 @@ public static class Shortcuts
         list.Add(new("palette", "Open the quick palette (search every Knack action)", "Quick palette", new(All3, 0x20)));
         list.Add(new("media", "Show the media controls (what's playing, skip, volume)", "Media", new(All3, 'M')));
         list.Add(new("spotlight", "Spotlight: dim everything but the active window", "Spotlight", new(All3, 'S')));
+        list.Add(new("update", "Update Knack now (get the latest version)", "Updates", new(All3, 'U')));
         return list;
     }
 

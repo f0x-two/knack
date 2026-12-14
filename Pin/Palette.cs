@@ -21,7 +21,10 @@ internal sealed class Palette : IDisposable
     readonly HwndSource hotkeys;
     PaletteWindow? window;
 
+    const int IdUpdate = 2;
+
     public bool HotkeyProblem { get; private set; }
+    public bool UpdateHotkeyProblem { get; private set; }
 
     public Palette()
     {
@@ -35,15 +38,21 @@ internal sealed class Palette : IDisposable
     void Apply()
     {
         Native.UnregisterHotKey(hotkeys.Handle, IdPalette);
-        HotkeyProblem = false;
+        Native.UnregisterHotKey(hotkeys.Handle, IdUpdate);
+        HotkeyProblem = UpdateHotkeyProblem = false;
+        if (Shortcuts.Suspended) return;
         var b = Shortcuts.Get("palette");
-        if (b.Key != 0 && !Shortcuts.Suspended)
-            HotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdPalette, b.Mods | Native.MOD_NOREPEAT, b.Key);
+        if (b.Key != 0) HotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdPalette, b.Mods | Native.MOD_NOREPEAT, b.Key);
+        // The Update now shortcut lives here too: it's one more "run an action" hotkey, like the palette.
+        var u = Shortcuts.Get("update");
+        if (u.Key != 0) UpdateHotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdUpdate, u.Mods | Native.MOD_NOREPEAT, u.Key);
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == Native.WM_HOTKEY && wParam.ToInt32() == IdPalette) { handled = true; Open(); }
+        if (msg != Native.WM_HOTKEY) return IntPtr.Zero;
+        if (wParam.ToInt32() == IdPalette) { handled = true; Open(); }
+        else if (wParam.ToInt32() == IdUpdate) { handled = true; _ = Updater.UpdateNowAsync(); }
         return IntPtr.Zero;
     }
 
@@ -82,6 +91,9 @@ internal sealed class Palette : IDisposable
             list.Add(new("Play / pause music", "Whatever is playing", "", media.PlayPause));
             list.Add(new("Next track", "Whatever is playing", "", media.Next));
             list.Add(new("Previous track", "Whatever is playing", "", media.Previous));
+            if (SettingsStore.Current.MediaX != null)
+                list.Add(new("Put the music bar back at the bottom", "Forgets where you dragged it", "", media.ResetSpot,
+                    "media controls reset position move centre center"));
         }
 
         var spot = App.Spot;
@@ -123,7 +135,7 @@ internal sealed class Palette : IDisposable
             list.Add(new($"Open Knack: {name}", "Opens the Knack window", "", () => (Application.Current as App)?.OpenPage(p)));
         }
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
-        list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), "", () => _ = Updater.UpdateNowAsync(),
+        list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
         return list;

@@ -154,6 +154,13 @@ internal sealed class MediaPlayer : IDisposable
         _ = RefreshAsync();
     }
 
+    /// <summary>Forget where the bar was dragged; it opens at the bottom centre again.</summary>
+    public void ResetSpot()
+    {
+        if (card != null) card.ResetSpot();
+        else { SettingsStore.Current.MediaX = SettingsStore.Current.MediaY = null; SettingsStore.Save(); }
+    }
+
     public async void PlayPause() { if (session != null) await session.TryTogglePlayPauseAsync(); }
     public async void Next() { if (session != null) await session.TrySkipNextAsync(); }
     public async void Previous() { if (session != null) await session.TrySkipPreviousAsync(); }
@@ -321,7 +328,19 @@ internal sealed class MediaCard : Window
 
         // Scroll anywhere on the card for volume.
         PreviewMouseWheel += (_, e) => { volume.Value = Math.Clamp(volume.Value + Math.Sign(e.Delta) * 2, 0, 100); e.Handled = true; };
-        SizeChanged += (_, _) => PlaceBottomCentre(); // stay centred if the content changes size
+        SizeChanged += (_, _) => { if (!HasSavedSpot) PlaceBottomCentre(); }; // stay centred if the content changes size
+        // Drag it anywhere by its background, art or text (buttons and the slider keep their clicks); it stays there.
+        // Double-click the background to send it back to the bottom centre.
+        MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount == 2) { ResetSpot(); e.Handled = true; return; }
+            try { DragMove(); } catch (InvalidOperationException) { return; }
+            var h = new WindowInteropHelper(this).Handle;
+            Native.GetWindowRect(h, out var r);
+            SettingsStore.Current.MediaX = r.Left;
+            SettingsStore.Current.MediaY = r.Top;
+            SettingsStore.Save();
+        };
         MouseEnter += (_, _) => hideTimer.Stop();
         MouseLeave += (_, _) => hideTimer.Start();
         hideTimer.Tick += (_, _) => { hideTimer.Stop(); if (!IsMouseOver) Hide(); };
@@ -352,11 +371,36 @@ internal sealed class MediaCard : Window
         screen = Native.MonitorFromPoint(p, Native.MONITOR_DEFAULTTONEAREST);
         Show();
         UpdateLayout();
-        PlaceBottomCentre();
+        if (!PlaceAtSavedSpot()) PlaceBottomCentre();
         hideTimer.Start();
     }
 
     IntPtr screen;
+
+    static bool HasSavedSpot => SettingsStore.Current.MediaX != null && SettingsStore.Current.MediaY != null;
+
+    /// <summary>Back to the default spot: bottom centre of the mouse's screen.</summary>
+    public void ResetSpot()
+    {
+        SettingsStore.Current.MediaX = SettingsStore.Current.MediaY = null;
+        SettingsStore.Save();
+        if (!IsVisible) return;
+        Native.GetCursorPos(out var p);
+        screen = Native.MonitorFromPoint(p, Native.MONITOR_DEFAULTTONEAREST);
+        PlaceBottomCentre();
+    }
+
+    /// <summary>Put it where it was dragged to, if that spot is still on a screen (monitors can change).</summary>
+    bool PlaceAtSavedSpot()
+    {
+        if (SettingsStore.Current is not { MediaX: int x, MediaY: int y }) return false;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        Native.GetWindowRect(hwnd, out var r);
+        var centre = new Native.POINT { X = x + r.Width / 2, Y = y + r.Height / 2 };
+        if (Native.MonitorFromPoint(centre, 0 /* MONITOR_DEFAULTTONULL */) == IntPtr.Zero) return false;
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+        return true;
+    }
 
     void PlaceBottomCentre()
     {

@@ -32,6 +32,9 @@ public sealed class AppSettings
     public List<string> KeepOpen { get; set; } = new() { "WindowsTerminal" };
     /// <summary>How dark Spotlight makes everything but the active window, in percent.</summary>
     public int SpotlightDim { get; set; } = 60;
+    /// <summary>Where the music bar was dragged to (screen pixels, top-left). Null = bottom centre of the mouse's screen.</summary>
+    public int? MediaX { get; set; }
+    public int? MediaY { get; set; }
 }
 
 /// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>
