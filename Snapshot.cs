@@ -23,6 +23,9 @@ internal static class Snapshot
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "main.png"));
         Save(w.ZonesPage, Path.Combine(folder, "zones-page-full.png"));
+        w.NavHomes.IsChecked = true;
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "homes.png"));
         w.NavSettings.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));

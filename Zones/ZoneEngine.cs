@@ -187,7 +187,7 @@ internal sealed class ZoneEngine : IDisposable
     // ---------------- keyboard shortcuts ----------------
 
     public const string HotkeyPrefix = "Ctrl + Win + Alt";
-    const int IdLeft = 20, IdRight = 21;
+    const int IdLeft = 20, IdRight = 21, IdHome = 22;
 
     void RegisterHotkeys()
     {
@@ -201,6 +201,7 @@ internal sealed class ZoneEngine : IDisposable
         for (int i = 1; i <= 9; i++) Native.UnregisterHotKey(h, i);
         Native.UnregisterHotKey(h, IdLeft);
         Native.UnregisterHotKey(h, IdRight);
+        Native.UnregisterHotKey(h, IdHome);
         HotkeyProblems.Clear();
         if (!SettingsStore.Current.HotkeysEnabled) return;
 
@@ -209,6 +210,7 @@ internal sealed class ZoneEngine : IDisposable
             if (!Native.RegisterHotKey(h, i, mods, (uint)('0' + i))) HotkeyProblems.Add($"{HotkeyPrefix} + {i}");
         if (!Native.RegisterHotKey(h, IdLeft, mods, Native.VK_LEFT)) HotkeyProblems.Add($"{HotkeyPrefix} + Left");
         if (!Native.RegisterHotKey(h, IdRight, mods, Native.VK_RIGHT)) HotkeyProblems.Add($"{HotkeyPrefix} + Right");
+        if (!Native.RegisterHotKey(h, IdHome, mods, '0')) HotkeyProblems.Add($"{HotkeyPrefix} + 0");
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -216,6 +218,7 @@ internal sealed class ZoneEngine : IDisposable
         if (msg != Native.WM_HOTKEY) return IntPtr.Zero;
         handled = true;
         if (SettingsStore.Current.SnappingPaused) return IntPtr.Zero;
+        if (wParam.ToInt32() == IdHome) { AppHomes.PutAllHome(); return IntPtr.Zero; }
         var win = ForegroundAppWindow();
         if (win == IntPtr.Zero) return IntPtr.Zero;
         int id = wParam.ToInt32();

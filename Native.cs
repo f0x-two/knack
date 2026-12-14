@@ -91,6 +91,49 @@ public static class Native
     [DllImport("user32.dll")] public static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int idx, IntPtr value);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder sb, int max);
 
+    public const uint EVENT_OBJECT_SHOW = 0x8002;
+    public const int GWL_STYLE = -16;
+    public const long WS_CAPTION = 0xC00000, WS_CHILD = 0x40000000;
+    public const uint GW_OWNER = 4;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr data);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, StringBuilder sb, int max);
+    [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr hwnd);
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] public static extern int DwmGetWindowAttributeInt(IntPtr hwnd, int attr, out int value, int size);
+    public const int DWMWA_CLOAKED = 14;
+    [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder sb, ref int size);
+
+    public static string TitleOf(IntPtr hwnd)
+    {
+        int n = GetWindowTextLength(hwnd);
+        if (n <= 0) return "";
+        var sb = new StringBuilder(n + 1);
+        GetWindowText(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    /// <summary>Full path of the exe that owns a window, or null if Windows won't say.</summary>
+    public static string? ExePathOf(IntPtr hwnd)
+    {
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            int size = sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
+        }
+        finally { CloseHandle(h); }
+    }
+
     public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     public static string ClassOf(IntPtr hwnd)

@@ -22,6 +22,20 @@ public sealed class AppSettings
     public bool TrayHintShown { get; set; }
     public bool AutoUpdate { get; set; } = true;
     public DateTime? LastUpdateCheck { get; set; }
+    public bool AppHomesEnabled { get; set; } = true;
+    public List<AppHome> AppHomes { get; set; } = new();
+}
+
+/// <summary>An app's home: the zone (or stretch of zones) its windows go to when they open.</summary>
+public sealed class AppHome
+{
+    /// <summary>Process name without .exe, e.g. "Discord". Matched case-insensitively.</summary>
+    public string App { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Screen { get; set; } = "";
+    public int ScreenIndex { get; set; } = 1;
+    public int Zone { get; set; }
+    public int ZoneTo { get; set; }
 }
 
 /// <summary>Loads and saves settings as JSON in %APPDATA%\Knack.</summary>

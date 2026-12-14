@@ -23,6 +23,7 @@
         <StackPanel>
           <TextBlock Text="TOOLS" Style="{StaticResource MutedText}" FontSize="11" Margin="12,0,0,8" />
           <RadioButton x:Name="NavZones" Style="{StaticResource NavItem}" Content="Window zones" IsChecked="True" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavHomes" Style="{StaticResource NavItem}" Content="App homes" Checked="Nav_Checked" />
           <RadioButton Style="{StaticResource NavItem}" Content="More tools soon" IsEnabled="False" />
           <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
@@ -101,6 +102,44 @@
               <CheckBox x:Name="HotkeysOn" Style="{StaticResource Switch}" Content="Keyboard shortcuts" Click="Hotkeys_Click" Margin="0,0,0,12" />
               <StackPanel x:Name="HotkeyList" Margin="0,0,0,4" />
               <TextBlock x:Name="HotkeyProblems" Foreground="#F28C28" TextWrapping="Wrap" FontSize="13" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ============ App homes ============ -->
+        <StackPanel x:Name="HomesPage" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,20">
+            <CheckBox x:Name="HomesOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="App homes on"
+                      VerticalAlignment="Center" Click="HomesOn_Click" />
+            <StackPanel>
+              <TextBlock Text="App homes" Style="{StaticResource H1}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
+                         Text="Snap an app into a zone, then press Remember. From then on its windows open in that zone." />
+            </StackPanel>
+          </DockPanel>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button Content="Put apps in their homes" Click="PutHome_Click" Margin="0,0,8,0" />
+                  <Button Content="Refresh" Click="RefreshHomes_Click" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Text="Open windows" Style="{StaticResource H2}" />
+                  <TextBlock x:Name="HomesHint" Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+              <StackPanel x:Name="OpenList" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Saved homes" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+                         Text="New windows of these apps go straight to their zone. Ctrl + Win + Alt + 0 puts every open one back." />
+              <StackPanel x:Name="HomeList" />
             </StackPanel>
           </Border>
         </StackPanel>

@@ -63,6 +63,8 @@ public partial class MainWindow : Window
             : "Drag a window and the zones appear; let go over one. Hold Shift to skip snapping, Ctrl to stretch across zones.";
         BuildHotkeyList();
         BuildScreenList();
+        HomesOn.IsChecked = s.AppHomesEnabled;
+        BuildHomes();
         loading = false;
     }
 
@@ -278,6 +280,7 @@ public partial class MainWindow : Window
         }
         Row($"{ZoneEngine.HotkeyPrefix} + 1…9", "Put the active window in that zone");
         Row($"{ZoneEngine.HotkeyPrefix} + ← / →", "Move it to the previous / next zone (carries on to the next screen)");
+        Row($"{ZoneEngine.HotkeyPrefix} + 0", "Put every app back in its home (see App homes)");
 
         var problems = App.Engine?.HotkeyProblems;
         if (on && problems is { Count: > 0 })
@@ -288,12 +291,108 @@ public partial class MainWindow : Window
         else HotkeyProblems.Visibility = Visibility.Collapsed;
     }
 
+    // ---- app homes ----
+
+    void HomesOn_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsStore.Current.AppHomesEnabled = HomesOn.IsChecked == true;
+        SettingsStore.Save();
+    }
+
+    void PutHome_Click(object sender, RoutedEventArgs e)
+    {
+        int n = AppHomes.PutAllHome();
+        HomesHint.Text = n == 0 ? "No open windows have a home yet." : $"Moved {n} window{(n == 1 ? "" : "s")} home.";
+    }
+
+    void RefreshHomes_Click(object sender, RoutedEventArgs e) => BuildHomes();
+
+    void BuildHomes()
+    {
+        if (OpenList == null) return;
+        OpenList.Children.Clear();
+        HomeList.Children.Clear();
+
+        var open = AppHomes.OpenWindows();
+        HomesHint.Text = open.Count == 0 ? "No app windows are open." : "Snap a window into a zone first, then press Remember.";
+        foreach (var w in open)
+        {
+            var spot = AppHomes.SpotOf(w.Hwnd);
+            var home = AppHomes.HomeFor(w.App);
+            var homeSpot = home != null ? AppHomes.SpotFor(home) : null;
+            bool atHome = spot != null && homeSpot != null && spot.Screen.Device == homeSpot.Screen.Device
+                          && spot.Zone == homeSpot.Zone && spot.ZoneTo == homeSpot.ZoneTo;
+            string where = spot == null ? "Not in a zone" : "In " + spot.Label;
+            if (home != null && !atHome) where += " · home is " + (homeSpot?.Label ?? "a screen that isn't connected");
+
+            Button? action = null;
+            if (atHome)
+            {
+                action = new Button { Content = "Forget" };
+                action.Click += (_, _) => { AppHomes.Forget(home!); BuildHomes(); };
+            }
+            else if (spot != null)
+            {
+                action = new Button { Content = home == null ? "Remember" : "Make this its home" };
+                action.SetResourceReference(StyleProperty, "AccentButton");
+                var win = w;
+                action.Click += (_, _) => { AppHomes.Remember(win); BuildHomes(); };
+            }
+            OpenList.Children.Add(HomeRow(w.Name, $"{w.Title} · {where}", action, atHome));
+        }
+
+        var homes = SettingsStore.Current.AppHomes.OrderBy(h => h.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        if (homes.Count == 0)
+            HomeList.Children.Add(new TextBlock { Text = "None yet.", Foreground = (Brush)FindResource("Muted") });
+        foreach (var h in homes)
+        {
+            var forget = new Button { Content = "Forget" };
+            var home = h;
+            forget.Click += (_, _) => { AppHomes.Forget(home); BuildHomes(); };
+            HomeList.Children.Add(HomeRow(h.Name, AppHomes.SpotFor(h)?.Label ?? "Screen not connected, or the layout has fewer zones now", forget, true));
+        }
+    }
+
+    Border HomeRow(string name, string detail, Button? action, bool home)
+    {
+        var dock = new DockPanel();
+        if (action != null)
+        {
+            action.VerticalAlignment = VerticalAlignment.Center;
+            action.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(action, Dock.Right);
+            dock.Children.Add(action);
+        }
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 8, Height = 8, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
+            Fill = (Brush)FindResource(home ? "Accent" : "HairlineStrong"),
+        };
+        DockPanel.SetDock(dot, Dock.Left);
+        dock.Children.Add(dot);
+        dock.Children.Add(new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = detail, FontSize = 12, Foreground = (Brush)FindResource("Muted"), TextTrimming = TextTrimming.CharacterEllipsis },
+            },
+        });
+        return new Border
+        {
+            Child = dock, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8),
+            Background = (Brush)FindResource("Glass"), BorderBrush = (Brush)FindResource("Hairline"), BorderThickness = new Thickness(1),
+        };
+    }
+
     // ---- settings page ----
 
     void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (ZonesPage == null || SettingsPage == null) return;
         ZonesPage.Visibility = NavZones.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        HomesPage.Visibility = NavHomes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (NavHomes.IsChecked == true) BuildHomes();
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
