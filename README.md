@@ -1,6 +1,20 @@
 # Knack
 
-A small kit of PC shortcuts for Windows 10/11. One exe, no installer, no admin. Lives in the tray.
+A small kit of PC shortcuts for Windows 10/11: window zones, app homes, scenes, pin & fade, spotlight and a quick
+palette. One small download, no admin, lives in the tray and keeps itself up to date.
+
+**[Download Knack](https://github.com/f0x-two/knack/releases/latest/download/Knack.exe)** · [Website](https://f0x-two.github.io/knack/) · [What's new](https://github.com/f0x-two/knack/releases)
+
+## Install
+
+1. Download `Knack.exe` and open it.
+2. Windows may say **"Windows protected your PC"** because Knack is a small free app that isn't code-signed.
+   Click **More info → Run anyway**. You only see this once; updates install without it.
+3. Knack installs itself for your user (no admin), adds itself to the Start menu and starts with Windows. Look for the
+   orange icon in the tray, or press `Ctrl + Win + Alt + Space` to search everything it can do.
+
+**Uninstall:** Settings → Apps → Installed apps → Knack → Uninstall, or Knack's own Settings page → *Uninstall Knack*.
+Run with `--portable` to use it without installing.
 
 ## Tools
 
@@ -33,6 +47,19 @@ Snap your apps into zones and press **Save current screen as a scene**. The scen
 `F2`… by default) starts any app that isn't running and puts every one back in its zone. Scenes are also in the tray
 menu, and `Knack.exe --scene "Name"` runs one from a desktop shortcut. Store apps and apps that change folder when they
 update (like Discord) are started correctly.
+
+Turn on **Close other apps** on a scene to also close every app that isn't in it (the polite way, so unsaved work
+still asks first). Apps on the **Never close** list always stay open.
+
+### Spotlight (v0.6)
+
+`Ctrl + Win + Alt + S` dims everything except the window you're using. The dim follows you as you switch windows,
+pinned windows stay bright, and clicks go straight through. Set how dark on the Spotlight page.
+
+### Quick palette (v0.7)
+
+`Ctrl + Win + Alt + Space` opens a search box with every Knack action: scenes, zones, pin, Spotlight, settings.
+Type a few letters and press Enter.
 
 ### Shortcuts (v0.4)
 
@@ -77,5 +104,5 @@ writes `latest.json`, commits, tags, pushes and creates the release. `KNACK_UPDA
 - Live tests: `tools/homes-test.ps1`, `tools/scene-test.ps1` (own throwaway app, no key presses), `tools/pin-test.ps1` (refuses to press keys unless its test window is active).
 - `Zones/ZoneModel.cs`, `Zones/Screens.cs`: layouts as fractions, zone rects in physical pixels with gaps.
 - `Zones/LayoutViews.cs`: layout thumbnails and the drag-to-resize editor.
-- `MainWindow.xaml`, `Theme.xaml`: UI in the Todd Theme (pure black, glass cards, orange #f28c28).
+- `MainWindow.xaml`, `Theme.xaml`: UI theme (pure black, glass cards, orange #f28c28).
 - `App.xaml.cs`: single instance, tray icon, `--tray` / `--snapshot` args.

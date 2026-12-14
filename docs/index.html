@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knack: shortcuts for your Windows PC</title>
+<meta name="description" content="Knack is a small free Windows tray app: window zones for ultrawides, app homes, scenes, pin & fade, spotlight and a quick palette.">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root { --bg:#000; --glass:rgba(255,255,255,.045); --hair:rgba(255,255,255,.08); --hair2:rgba(255,255,255,.15);
+          --fg:#f2f2f2; --muted:#8c8c8c; --accent:#f28c28; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  a { color:var(--accent); text-decoration:none; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header { padding:72px 0 40px; text-align:center; }
+  .logo { width:64px; height:64px; border-radius:16px; }
+  h1 { font-size:48px; margin:16px 0 8px; letter-spacing:-.02em; }
+  .tag { color:var(--muted); font-size:19px; max-width:640px; margin:0 auto; }
+  .cta { margin:32px 0 10px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn { display:inline-block; padding:13px 22px; border-radius:12px; border:1px solid var(--hair2); background:var(--glass); color:var(--fg); font-weight:600; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#000; }
+  .btn:hover { filter:brightness(1.1); }
+  .small { color:var(--muted); font-size:14px; }
+  .hero { margin:36px 0 8px; border-radius:14px; border:1px solid var(--hair); overflow:hidden; }
+  .hero img { display:block; width:100%; }
+  h2 { font-size:26px; margin:64px 0 18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; }
+  .card { background:var(--glass); border:1px solid var(--hair); border-radius:12px; padding:22px; }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .card p { margin:0; color:var(--muted); font-size:15px; }
+  kbd { font-family:inherit; font-size:12px; line-height:1; padding:3px 7px; border:1px solid var(--hair2); border-radius:6px; background:rgba(255,255,255,.08); color:var(--fg); white-space:nowrap; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:16px; }
+  .shots img { width:100%; border-radius:12px; border:1px solid var(--hair); display:block; }
+  .shots figcaption { color:var(--muted); font-size:14px; margin-top:8px; }
+  ol { padding-left:20px; } ol li { margin:8px 0; }
+  .note { border-left:3px solid var(--accent); padding:10px 16px; background:var(--glass); border-radius:0 10px 10px 0; color:var(--muted); }
+  footer { color:var(--muted); font-size:14px; padding:64px 0 40px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="logo" src="img/icon.png" alt="">
+    <h1>Knack</h1>
+    <p class="tag">A small kit of shortcuts for your Windows PC. Snap windows into zones, bring your whole setup back with one key, and keep the window you're working in front and centre.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/f0x-two/knack/releases/latest/download/Knack.exe">Download for Windows</a>
+      <a class="btn" href="https://github.com/f0x-two/knack/releases">What's new</a>
+    </div>
+    <div class="small"><span id="ver">Latest version</span> · Windows 10 and 11 · free · no admin needed · updates itself</div>
+    <div class="hero"><img src="img/overlay.png" alt="Knack's zone overlay on an ultrawide screen, with the middle zone lit"></div>
+  </header>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><h3>Window zones</h3><p>Drag a window and hold <kbd>Shift</kbd> to drop it into a zone. Made for ultrawides, great on any screen. Or press <kbd>Ctrl+Win+Alt+1</kbd>…<kbd>9</kbd>.</p></div>
+    <div class="card"><h3>App homes</h3><p>Tell Knack where an app lives and its windows open there every time. <kbd>Ctrl+Win+Alt+0</kbd> puts everything back.</p></div>
+    <div class="card"><h3>Scenes</h3><p>Save your whole screen as a scene. One key starts the missing apps, snaps them all into place, and can close everything else.</p></div>
+    <div class="card"><h3>Pin &amp; fade</h3><p><kbd>Ctrl+Win+Alt+P</kbd> keeps a window on top. Hold <kbd>Ctrl+Win+Alt</kbd> and scroll to fade any window.</p></div>
+    <div class="card"><h3>Spotlight</h3><p><kbd>Ctrl+Win+Alt+S</kbd> dims everything except the window you're using, and follows you as you switch.</p></div>
+    <div class="card"><h3>Quick palette</h3><p><kbd>Ctrl+Win+Alt+Space</kbd> searches every Knack action. No shortcuts to remember. Every shortcut can be changed, too.</p></div>
+  </div>
+
+  <h2>A look inside</h2>
+  <div class="shots">
+    <figure style="margin:0"><img src="img/zones.png" alt="Knack window zones settings"><figcaption>Pick a layout per screen and drag the bars to fine-tune it.</figcaption></figure>
+    <figure style="margin:0"><img src="img/palette.png" alt="Knack quick palette"><figcaption>The quick palette: type a few letters, press Enter.</figcaption></figure>
+  </div>
+
+  <h2>Install</h2>
+  <ol>
+    <li><a href="https://github.com/f0x-two/knack/releases/latest/download/Knack.exe">Download Knack.exe</a> and open it.</li>
+    <li>If Windows says <b>"Windows protected your PC"</b>, click <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li>That's it. Knack installs for your user, adds itself to the Start menu and starts with Windows. Find the orange icon in the tray.</li>
+  </ol>
+  <p class="note">Why the warning? Knack is a small free app and isn't code-signed yet, so Windows doesn't recognise it. You only see this the first time; updates install quietly. The source is all on <a href="https://github.com/f0x-two/knack">GitHub</a>.</p>
+  <p class="small">To remove it: Settings → Apps → Installed apps → Knack → Uninstall.</p>
+
+  <footer>Knack · <a href="https://github.com/f0x-two/knack">Source on GitHub</a></footer>
+</div>
+<script>
+  fetch("https://api.github.com/repos/f0x-two/knack/releases/latest")
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { if (j && j.tag_name) document.getElementById("ver").textContent = "Version " + j.tag_name.replace(/^v/, ""); })
+    .catch(() => {});
+</script>
+</body>
+</html>

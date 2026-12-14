@@ -231,7 +231,8 @@
               <StackPanel Orientation="Horizontal">
                 <Button Content="Open settings folder" Click="OpenFolder_Click" Margin="0,0,8,0" />
                 <Button Content="Reset layouts" Click="ResetLayouts_Click" Margin="0,0,8,0" />
-                <Button Content="Quit Knack" Click="Quit_Click" />
+                <Button Content="Quit Knack" Click="Quit_Click" Margin="0,0,8,0" />
+                <Button Content="Uninstall Knack…" Click="Uninstall_Click" />
               </StackPanel>
             </StackPanel>
           </Border>

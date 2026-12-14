@@ -750,6 +750,13 @@ public partial class MainWindow : Window
 
     // ---- settings page ----
 
+    void Uninstall_Click(object sender, RoutedEventArgs e)
+    {
+        // A second copy runs the uninstaller (it asks first, then tells this copy to quit).
+        if (Environment.ProcessPath != null)
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--uninstall") { UseShellExecute = false });
+    }
+
     public void GoTo(string page)
     {
         var nav = page switch

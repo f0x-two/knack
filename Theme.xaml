@@ -1,4 +1,4 @@
-<!-- Todd Theme for WPF: pure black, glass cards, hairline borders, orange accent #f28c28, radius 12, no motion. -->
+<!-- Knack theme for WPF: pure black, glass cards, hairline borders, orange accent #f28c28, radius 12, no motion. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 

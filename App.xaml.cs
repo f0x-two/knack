@@ -67,11 +67,24 @@ public partial class App : Application
         }
         if (snap >= 0 && snap + 1 < e.Args.Length)
         {
-            SettingsStore.Load();
+            if (e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase))) SettingsStore.UseDemoDefaults();
+            else SettingsStore.Load();
             Snapshot.Run(e.Args[snap + 1]);
             Shutdown();
             return;
         }
+        // Tests only: install / uninstall into a throwaway folder under a throwaway name (tools\install-test.ps1).
+        int itest = Array.FindIndex(e.Args, a => a.Equals("--install-test", StringComparison.OrdinalIgnoreCase));
+        if (itest >= 0 && itest + 2 < e.Args.Length) { Installer.Install(e.Args[itest + 1], e.Args[itest + 2]); Shutdown(); return; }
+        int utest = Array.FindIndex(e.Args, a => a.Equals("--uninstall-test", StringComparison.OrdinalIgnoreCase));
+        if (utest >= 0 && utest + 2 < e.Args.Length)
+        {
+            Installer.Uninstall(e.Args[utest + 1], e.Args[utest + 2], deleteSettings: false, closeRunning: false);
+            Shutdown();
+            return;
+        }
+        bool Has(string flag) => e.Args.Any(a => a.Equals(flag, StringComparison.OrdinalIgnoreCase));
+        if (Has("--uninstall")) { RunUninstall(quiet: Has("--quiet")); return; }
 
         // One copy at a time: a second launch just brings the first one's window up.
         mutex = new Mutex(true, MutexName, out bool first);
@@ -85,6 +98,19 @@ public partial class App : Application
         // `Knack.exe --scene "Name"` sets up a scene (e.g. from a desktop shortcut), via the copy already running.
         int sceneArg = Array.FindIndex(e.Args, a => a.Equals("--scene", StringComparison.OrdinalIgnoreCase));
         string? sceneName = sceneArg >= 0 && sceneArg + 1 < e.Args.Length ? e.Args[sceneArg + 1] : null;
+        // First run from Downloads (or anywhere): install for this user and hand over to the installed copy.
+        if (first && !Has("--portable") && !Has("--updated") && !Installer.IsInstalledCopy(Environment.ProcessPath))
+        {
+            try
+            {
+                var (exe, fresh) = Installer.Install(Installer.DefaultDir);
+                ReleaseSingleInstance();
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, fresh ? "--welcome" : Has("--tray") ? "--tray" : "") { UseShellExecute = false });
+                Shutdown();
+                return;
+            }
+            catch { /* can't install: just run from here */ }
+        }
         if (!first)
         {
             try
@@ -119,6 +145,17 @@ public partial class App : Application
             }
         }) { IsBackground = true, Name = "Knack scene listener" }.Start();
 
+        // The uninstaller asks the running copy to quit properly (so pinned and faded windows go back to normal).
+        var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Installer.QuitEventName);
+        new Thread(() =>
+        {
+            if (quitEvent.WaitOne()) Dispatcher.BeginInvoke(Quit);
+        }) { IsBackground = true, Name = "Knack quit listener" }.Start();
+
+        // Keep the Start menu shortcut and the Settings → Apps entry (with its version) up to date.
+        if (Installer.IsInstalledCopy(Environment.ProcessPath))
+            System.Threading.Tasks.Task.Run(() => Installer.Register(Environment.ProcessPath!));
+
         SettingsStore.Load();
         Engine = new ZoneEngine();
         Homes = new AppHomes();
@@ -133,9 +170,33 @@ public partial class App : Application
             tray.ShowBalloonTip(4000, $"Knack updated to {Updater.Current.ToString(3)}",
                 "The new version is running. Open Knack from the tray to see what's new.", Forms.ToolTipIcon.None);
 
+        if (Has("--welcome") && tray != null)
+            tray.ShowBalloonTip(8000, "Knack is installed",
+                $"It lives here in the tray and starts with Windows. Press {Shortcuts.Label(Shortcuts.Get("palette"))} any time to search everything it can do.",
+                Forms.ToolTipIcon.None);
+
         bool quiet = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (sceneName != null) { quiet = true; RunSceneNamed(sceneName); }
         if (!quiet) ShowWindow();
+    }
+
+    /// <summary>`Knack.exe --uninstall`: from Settings → Apps, or the Uninstall button in Knack's own settings.</summary>
+    void RunUninstall(bool quiet)
+    {
+        bool deleteSettings = false;
+        if (!quiet)
+        {
+            var sure = MessageBox.Show("Remove Knack from this PC?\n\nAny pinned or faded windows go back to normal.",
+                "Uninstall Knack", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            if (sure != MessageBoxResult.OK) { Shutdown(); return; }
+            deleteSettings = MessageBox.Show("Also delete your layouts, app homes, scenes and settings?\n\nChoose No to keep them in case you install Knack again.",
+                "Uninstall Knack", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        }
+        var exe = Environment.ProcessPath;
+        var dir = exe != null && Installer.IsInstalledCopy(exe) ? System.IO.Path.GetDirectoryName(exe)! : Installer.DefaultDir;
+        Installer.Uninstall(dir, deleteSettings: deleteSettings);
+        if (!quiet) MessageBox.Show("Knack has been removed.", "Uninstall Knack", MessageBoxButton.OK, MessageBoxImage.Information);
+        Shutdown();
     }
 
     static void RunSceneNamed(string name)

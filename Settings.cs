@@ -79,11 +79,16 @@ public static class SettingsStore
         if (Current.Layouts.Count == 0) Current.Layouts = ZoneLayout.Presets();
     }
 
+    /// <summary>Snapshots for the website: fresh default settings in memory (never saved), so no personal apps show.</summary>
+    public static void UseDemoDefaults() { Demo = true; Current = new AppSettings(); }
+    static bool Demo;
+
     /// <summary>Tell the tools to re-read settings without writing the file.</summary>
     public static void Notify() => Changed?.Invoke();
 
     public static void Save()
     {
+        if (Demo) { Changed?.Invoke(); return; } // demo snapshots never touch the real settings file
         try
         {
             Directory.CreateDirectory(Folder);
