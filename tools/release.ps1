@@ -33,7 +33,7 @@ $feed = [ordered]@{
     sha256  = $hash
     notes   = $Notes
 }
-$feed | ConvertTo-Json | Set-Content dist\latest.json -Encoding utf8
+[System.IO.File]::WriteAllText((Join-Path $root 'dist\latest.json'), ($feed | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
 
 git add -A
 git commit -m "Release $Version" -m $Notes -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" | Out-Host
