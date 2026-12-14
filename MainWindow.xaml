@@ -25,6 +25,7 @@
           <RadioButton x:Name="NavZones" Style="{StaticResource NavItem}" Content="Window zones" IsChecked="True" Checked="Nav_Checked" />
           <RadioButton x:Name="NavHomes" Style="{StaticResource NavItem}" Content="App homes" Checked="Nav_Checked" />
           <RadioButton x:Name="NavPin" Style="{StaticResource NavItem}" Content="Pin &amp; fade" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavScenes" Style="{StaticResource NavItem}" Content="Scenes" Checked="Nav_Checked" />
           <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
         </StackPanel>
@@ -167,6 +168,21 @@
               <StackPanel x:Name="PinList" />
             </StackPanel>
           </Border>
+        </StackPanel>
+
+        <!-- ============ Scenes ============ -->
+        <StackPanel x:Name="ScenesPage" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,20">
+            <Button DockPanel.Dock="Right" Content="Save current screen as a scene" Style="{StaticResource AccentButton}"
+                    VerticalAlignment="Center" Click="SaveScene_Click" />
+            <StackPanel Margin="0,0,24,0">
+              <TextBlock Text="Scenes" Style="{StaticResource H1}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
+                         Text="Snap your apps into zones, then save that as a scene. Its shortcut starts any app that isn't running and puts every one back in its zone." />
+              <TextBlock x:Name="ScenesHint" Foreground="{StaticResource Accent}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+            </StackPanel>
+          </DockPanel>
+          <StackPanel x:Name="SceneList" />
         </StackPanel>
 
         <!-- ============ Settings ============ -->

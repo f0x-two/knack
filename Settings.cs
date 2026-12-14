@@ -27,6 +27,15 @@ public sealed class AppSettings
     public bool PinEnabled { get; set; } = true;
     /// <summary>Shortcut id → keys, only for the ones the user changed (see <see cref="Knack.Shortcuts"/>).</summary>
     public Dictionary<string, KeyBinding> Shortcuts { get; set; } = new();
+    public List<Scene> Scenes { get; set; } = new();
+}
+
+/// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>
+public sealed class Scene
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "Scene";
+    public List<AppHome> Apps { get; set; } = new();
 }
 
 /// <summary>An app's home: the zone (or stretch of zones) its windows go to when they open.</summary>
@@ -39,6 +48,8 @@ public sealed class AppHome
     public int ScreenIndex { get; set; } = 1;
     public int Zone { get; set; }
     public int ZoneTo { get; set; }
+    /// <summary>Scenes only: the exe to start when the app isn't running.</summary>
+    public string? ExePath { get; set; }
 }
 
 /// <summary>Loads and saves settings as JSON in %APPDATA%\Knack.</summary>

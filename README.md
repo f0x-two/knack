@@ -27,6 +27,13 @@ Snap an app into a zone and press **Remember** on the App homes page. New window
 `Ctrl + Win + Alt + P` keeps the active window on top of everything (orange edge on Windows 11). Hold
 `Ctrl + Win + Alt` and scroll over any window to fade it down to 20%. Everything goes back to normal when Knack quits.
 
+### Scenes (v0.5)
+
+Snap your apps into zones and press **Save current screen as a scene**. The scene's shortcut (`Ctrl + Win + Alt + F1`,
+`F2`… by default) starts any app that isn't running and puts every one back in its zone. Scenes are also in the tray
+menu, and `Knack.exe --scene "Name"` runs one from a desktop shortcut. Store apps and apps that change folder when they
+update (like Discord) are started correctly.
+
 ### Shortcuts (v0.4)
 
 Every shortcut can be changed in **Settings → Shortcuts**: click it and press the new keys (Esc cancels, Backspace
@@ -65,8 +72,9 @@ writes `latest.json`, commits, tags, pushes and creates the release. `KNACK_UPDA
 - `Updater.cs`: self-update from GitHub Releases.
 - `Zones/AppHomes.cs`: per-app home zones, `EVENT_OBJECT_SHOW` hook, put-all-home.
 - `Pin/PinTool.cs`: pin (topmost + DWM border colour) and fade (low-level mouse hook on its own thread, layered alpha).
+- `Zones/Scenes.cs`: scenes (capture, run, launch incl. Store apps via `shell:AppsFolder`), scene hotkeys.
 - `Shortcuts.cs`: every shortcut's id, name, default and the user's override (`settings.json` → `Shortcuts`).
-- Live tests: `tools/homes-test.ps1`, `tools/pin-test.ps1` (refuses to press keys unless its test window is active).
+- Live tests: `tools/homes-test.ps1`, `tools/scene-test.ps1` (own throwaway app, no key presses), `tools/pin-test.ps1` (refuses to press keys unless its test window is active).
 - `Zones/ZoneModel.cs`, `Zones/Screens.cs`: layouts as fractions, zone rects in physical pixels with gaps.
 - `Zones/LayoutViews.cs`: layout thumbnails and the drag-to-resize editor.
 - `MainWindow.xaml`, `Theme.xaml`: UI in the Todd Theme (pure black, glass cards, orange #f28c28).

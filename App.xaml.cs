@@ -12,6 +12,8 @@ public partial class App : Application
 {
     const string MutexName = "Knack.SingleInstance.v1";
     const string ShowEventName = "Knack.ShowWindow.v1";
+    const string SceneEventName = "Knack.RunScene.v1";
+    static string SceneRequestFile => System.IO.Path.Combine(SettingsStore.Folder, "scene-request.txt");
 
     Mutex? mutex;
     EventWaitHandle? showEvent;
@@ -21,6 +23,7 @@ public partial class App : Application
     internal static ZoneEngine? Engine { get; private set; }
     internal static AppHomes? Homes { get; private set; }
     internal static Tools.PinTool? Pin { get; private set; }
+    internal static Scenes? SceneKeys { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -33,6 +36,13 @@ public partial class App : Application
         {
             SettingsStore.Load();
             Snapshot.OverlayTest(e.Args[otest + 1]);
+            return;
+        }
+        int aumid = Array.FindIndex(e.Args, a => a.Equals("--test-aumid", StringComparison.OrdinalIgnoreCase));
+        if (aumid >= 0 && aumid + 2 < e.Args.Length)
+        {
+            System.IO.File.WriteAllText(e.Args[aumid + 2], Scenes.StoreAppId(e.Args[aumid + 1]) ?? "(none)");
+            Shutdown();
             return;
         }
         if (snap >= 0 && snap + 1 < e.Args.Length)
@@ -52,9 +62,21 @@ public partial class App : Application
             try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
             catch (AbandonedMutexException) { first = true; }
         }
+        // `Knack.exe --scene "Name"` sets up a scene (e.g. from a desktop shortcut), via the copy already running.
+        int sceneArg = Array.FindIndex(e.Args, a => a.Equals("--scene", StringComparison.OrdinalIgnoreCase));
+        string? sceneName = sceneArg >= 0 && sceneArg + 1 < e.Args.Length ? e.Args[sceneArg + 1] : null;
         if (!first)
         {
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
+            try
+            {
+                if (sceneName != null)
+                {
+                    System.IO.File.WriteAllText(SceneRequestFile, sceneName);
+                    EventWaitHandle.OpenExisting(SceneEventName).Set();
+                }
+                else EventWaitHandle.OpenExisting(ShowEventName).Set();
+            }
+            catch { }
             Shutdown();
             return;
         }
@@ -65,10 +87,23 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(ShowWindow);
         }) { IsBackground = true, Name = "Knack show listener" }.Start();
 
+        var sceneEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SceneEventName);
+        new Thread(() =>
+        {
+            while (sceneEvent.WaitOne())
+            {
+                string name;
+                try { name = System.IO.File.ReadAllText(SceneRequestFile).Trim(); System.IO.File.Delete(SceneRequestFile); }
+                catch { continue; }
+                Dispatcher.BeginInvoke(() => RunSceneNamed(name));
+            }
+        }) { IsBackground = true, Name = "Knack scene listener" }.Start();
+
         SettingsStore.Load();
         Engine = new ZoneEngine();
         Homes = new AppHomes();
         Pin = new Tools.PinTool();
+        SceneKeys = new Scenes();
         SetUpTray();
         Updater.Start();
 
@@ -77,7 +112,14 @@ public partial class App : Application
                 "The new version is running. Open Knack from the tray to see what's new.", Forms.ToolTipIcon.None);
 
         bool quiet = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+        if (sceneName != null) { quiet = true; RunSceneNamed(sceneName); }
         if (!quiet) ShowWindow();
+    }
+
+    static void RunSceneNamed(string name)
+    {
+        var scene = SettingsStore.Current.Scenes.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (scene != null) Scenes.Run(scene);
     }
 
     public bool WindowOpen => window is { IsVisible: true, WindowState: not WindowState.Minimized };
@@ -122,6 +164,20 @@ public partial class App : Application
         menu.Items.Add(pause);
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
+        var scenes = new Forms.ToolStripMenuItem("Scenes");
+        scenes.DropDown.BackColor = menu.BackColor;
+        scenes.DropDown.ForeColor = menu.ForeColor;
+        menu.Items.Add(scenes);
+        menu.Opening += (_, _) =>
+        {
+            scenes.DropDownItems.Clear();
+            foreach (var sc in SettingsStore.Current.Scenes)
+            {
+                var scene = sc;
+                scenes.DropDownItems.Add(new Forms.ToolStripMenuItem(scene.Name, null, (_, _) => Scenes.Run(scene)));
+            }
+            scenes.Visible = scenes.DropDownItems.Count > 0;
+        };
         menu.Items.Add(new Forms.ToolStripMenuItem("Check for updates", null, async (_, _) => await Updater.CheckAsync(manual: true)));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem("Quit", null, (_, _) => Quit()));
@@ -184,6 +240,7 @@ public partial class App : Application
         Engine?.Dispose();
         Homes?.Dispose();
         Pin?.Dispose();
+        SceneKeys?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         window?.Close();
         Shutdown();

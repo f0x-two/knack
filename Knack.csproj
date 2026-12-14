@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Knack</RootNamespace>
     <AssemblyName>Knack</AssemblyName>
-    <Version>0.4.3</Version>
+    <Version>0.5.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF app: DPI awareness comes from app.manifest on purpose (WinForms is only used for the tray icon). -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>

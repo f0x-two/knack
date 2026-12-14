@@ -93,7 +93,7 @@ public static class Native
 
     public const uint EVENT_OBJECT_SHOW = 0x8002;
     public const int GWL_STYLE = -16;
-    public const long WS_CAPTION = 0xC00000, WS_CHILD = 0x40000000;
+    public const long WS_CAPTION = 0xC00000, WS_CHILD = 0x40000000, WS_THICKFRAME = 0x40000;
     public const uint GW_OWNER = 4;
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr data);

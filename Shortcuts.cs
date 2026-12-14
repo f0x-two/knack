@@ -23,7 +23,21 @@ public static class Shortcuts
 
     public sealed record Action(string Id, string Name, string Group, KeyBinding Default, bool ModsOnly = false);
 
-    public static readonly IReadOnlyList<Action> Actions = BuildActions();
+    static readonly List<Action> Fixed = BuildActions();
+
+    /// <summary>Every shortcut: the fixed ones, then one per scene (Ctrl+Win+Alt+F1, F2… by default).</summary>
+    public static IReadOnlyList<Action> Actions
+    {
+        get
+        {
+            var list = new List<Action>(Fixed);
+            var scenes = SettingsStore.Current.Scenes;
+            for (int i = 0; i < scenes.Count; i++)
+                list.Add(new($"scene:{scenes[i].Id}", $"Set up the \"{scenes[i].Name}\" scene", "Scenes",
+                    new(All3, i < 12 ? (uint)(0x70 + i) : 0)));
+            return list;
+        }
+    }
 
     static List<Action> BuildActions()
     {
@@ -44,7 +58,7 @@ public static class Shortcuts
     public static KeyBinding Get(string id)
     {
         if (SettingsStore.Current.Shortcuts.TryGetValue(id, out var b)) return b;
-        return Actions.First(a => a.Id == id).Default;
+        return Actions.FirstOrDefault(a => a.Id == id)?.Default ?? new KeyBinding(All3, 0);
     }
 
     public static void Set(string id, KeyBinding b) => SettingsStore.Current.Shortcuts[id] = b;

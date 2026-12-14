@@ -73,7 +73,7 @@ public partial class MainWindow : Window
         PinHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("pin"))} to keep the active window on top of everything. " +
                         $"Hold {string.Join(" + ", Shortcuts.ModNames(Shortcuts.Get("fade").Mods))} and scroll over any window to fade it.";
         BuildPinList();
-        if (capturing == null) BuildShortcutList();
+        if (capturing == null) { BuildShortcutList(); BuildScenes(); }
         loading = false;
     }
 
@@ -444,6 +444,108 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---- scenes ----
+
+    void ShowScenesHint(string? text)
+    {
+        ScenesHint.Text = text ?? "";
+        ScenesHint.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void SaveScene_Click(object sender, RoutedEventArgs e)
+    {
+        var list = SettingsStore.Current.Scenes;
+        string name = "Scene " + (list.Count + 1);
+        for (int i = list.Count + 2; list.Any(x => x.Name == name); i++) name = "Scene " + i;
+        var scene = Scenes.FromScreen(name);
+        if (scene == null) { ShowScenesHint("No windows are in a zone yet. Snap your apps into zones first, then save."); return; }
+        list.Add(scene);
+        SettingsStore.Save();
+        ShowScenesHint(null);
+        BuildScenes();
+        BuildShortcutList();
+    }
+
+    void BuildScenes()
+    {
+        if (SceneList == null) return;
+        SceneList.Children.Clear();
+        var list = SettingsStore.Current.Scenes;
+        if (list.Count == 0)
+        {
+            SceneList.Children.Add(new Border
+            {
+                Child = new TextBlock { Text = "No scenes yet.", Foreground = (Brush)FindResource("Muted") },
+            });
+            ((Border)SceneList.Children[0]).SetResourceReference(StyleProperty, "Card");
+            return;
+        }
+        foreach (var sc in list)
+        {
+            var scene = sc;
+            var name = new TextBox { Text = scene.Name, Width = 240, VerticalAlignment = VerticalAlignment.Center };
+            void Rename()
+            {
+                var n = name.Text.Trim();
+                if (n.Length == 0 || n == scene.Name) { name.Text = scene.Name; return; }
+                scene.Name = n;
+                SettingsStore.Save();
+                BuildShortcutList();
+            }
+            name.LostFocus += (_, _) => Rename();
+            name.KeyDown += (_, e) => { if (e.Key == Key.Enter) Rename(); };
+
+            var id = Scenes.ShortcutId(scene);
+            var keys = new Button { Content = Shortcuts.Label(Shortcuts.Get(id)), MinWidth = 170, Margin = new Thickness(12, 0, 0, 0) };
+            keys.Click += (_, _) => BeginCapture(id, keys);
+
+            var run = new Button { Content = "Set it up now", Margin = new Thickness(0, 0, 8, 0) };
+            run.SetResourceReference(StyleProperty, "AccentButton");
+            run.Click += (_, _) =>
+            {
+                var (moved, started, failed) = Scenes.Run(scene);
+                ShowScenesHint(failed.Count > 0 ? "Couldn't start: " + string.Join(", ", failed) : null);
+            };
+            var update = new Button { Content = "Replace with current screen", Margin = new Thickness(0, 0, 8, 0) };
+            update.Click += (_, _) =>
+            {
+                var apps = Scenes.Capture();
+                if (apps.Count == 0) { ShowScenesHint("No windows are in a zone right now, so the scene was left as it was."); return; }
+                scene.Apps = apps;
+                SettingsStore.Save();
+                ShowScenesHint(null);
+                BuildScenes();
+            };
+            var delete = new Button { Content = "Delete" };
+            delete.Click += (_, _) =>
+            {
+                SettingsStore.Current.Scenes.Remove(scene);
+                SettingsStore.Current.Shortcuts.Remove(id);
+                SettingsStore.Save();
+                BuildScenes();
+                BuildShortcutList();
+            };
+
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12), Children = { name, keys } };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { run, update, delete } };
+
+            var body = new StackPanel { Children = { head } };
+            foreach (var a in scene.Apps.ToList())
+            {
+                var app = a;
+                var remove = new Button { Content = "Remove" };
+                remove.Click += (_, _) => { scene.Apps.Remove(app); SettingsStore.Save(); BuildScenes(); };
+                string where = AppHomes.SpotFor(app)?.Label ?? "Screen not connected, or the layout has fewer zones now";
+                if (string.IsNullOrEmpty(app.ExePath)) where += " · can't be started by Knack, only moved";
+                body.Children.Add(HomeRow(app.Name, where, remove, true));
+            }
+            body.Children.Add(buttons);
+            var card = new Border { Child = body };
+            card.SetResourceReference(StyleProperty, "Card");
+            SceneList.Children.Add(card);
+        }
+    }
+
     // ---- shortcuts ----
 
     string? capturing;
@@ -453,7 +555,7 @@ public partial class MainWindow : Window
     {
         if (ShortcutList == null) return;
         ShortcutList.Children.Clear();
-        var problems = App.Engine?.HotkeyProblems ?? new List<string>();
+        var problems = (App.Engine?.HotkeyProblems ?? new List<string>()).Concat(App.SceneKeys?.HotkeyProblems ?? new List<string>()).ToList();
         string? group = null;
         foreach (var a in Shortcuts.Actions)
         {
@@ -586,6 +688,7 @@ public partial class MainWindow : Window
         ZonesPage.Visibility = NavZones.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HomesPage.Visibility = NavHomes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PinPage.Visibility = NavPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ScenesPage.Visibility = NavScenes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NavHomes.IsChecked == true) BuildHomes();
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }

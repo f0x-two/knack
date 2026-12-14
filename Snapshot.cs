@@ -29,6 +29,9 @@ internal static class Snapshot
         w.NavPin.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "pin.png"));
+        w.NavScenes.IsChecked = true;
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "scenes.png"));
         w.NavSettings.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
