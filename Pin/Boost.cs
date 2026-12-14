@@ -154,7 +154,7 @@ internal static class Boost
         }
     }
 
-    static (double Load, long Used, long Total) Memory()
+    internal static (double Load, long Used, long Total) Memory()
     {
         var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         GlobalMemoryStatusEx(ref mem);

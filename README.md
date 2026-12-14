@@ -104,6 +104,11 @@ File Explorer or the file's usual app.
   skipped. Recycle all extra copies (keeps the oldest), or open a set and keep the one you want.
 - **Downloads tidy (v0.23):** `tidy` shows Downloads by kind and age, and clears old installers, zips you've already
   unpacked and unfinished downloads in one go. Everything goes to the Recycle Bin.
+- **PC health check (v0.28):** `health` (or "checkup") is one report card: each drive, memory, startup apps, app
+  updates, Downloads, the Recycle Bin and a pending restart get a green, amber or red light, worst first. Enter on a
+  row opens the tool that fixes it. Once a week Knack checks quietly and only speaks up when something is red (the
+  last row turns that off).
+- **Typos:** "restrat", "notpad" or "bost" find Restart, Notepad++ and Boost before offering a web search.
 - **Settings jumps:** type `bluetooth`, `display`, `default apps`, `mic`, `env`, `device manager`… and Enter opens that
   exact page of Windows Settings, or the classic tool (about 100 of them).
 

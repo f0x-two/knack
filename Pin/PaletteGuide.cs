@@ -28,6 +28,7 @@ internal static class PaletteGuide
         }),
         ("PC care", new Entry[]
         {
+            new("health", "PC report card with fix buttons", "health "),
             new("boost", "What's slowing the PC, close apps", "boost "),
             new("graphs", "Live CPU and memory graphs by app", "graphs"),
             new("net", "What's using your internet", "net "),

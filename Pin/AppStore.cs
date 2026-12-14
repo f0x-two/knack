@@ -60,6 +60,13 @@ internal static class AppStore
         return rows;
     }
 
+    /// <summary>For the health check: how many apps have a newer version (-1 when winget isn't there).</summary>
+    internal static int UpdateCount(CancellationToken cancel)
+    {
+        try { return Parse(Run("upgrade", cancel), true).Count; }
+        catch (Win32Exception) { return -1; }
+    }
+
     static List<Palette.Item> NoWinget() => new()
     {
         new("winget isn't on this PC", "Enter opens Microsoft Store's App Installer, which adds it", "",

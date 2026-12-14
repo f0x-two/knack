@@ -12,7 +12,7 @@ namespace Knack.Tools;
 internal static class Typos
 {
     /// <summary>The palette's modes (a word then a space), for "Did you mean".</summary>
-    static readonly string[] ModeWords = { "install", "updates", "startup", "space", "boost", "dupes", "tidy" };
+    static readonly string[] ModeWords = { "install", "updates", "startup", "space", "boost", "dupes", "tidy", "health" };
 
     /// <summary>Rows every typed word matches exactly or nearly (at least one nearly), closest first.</summary>
     public static List<Palette.Item> Close(List<Palette.Item> all, string query, int max = 6)

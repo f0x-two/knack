@@ -308,6 +308,7 @@ public partial class App : Application
         Media = new Tools.MediaPlayer();
         SetUpTray();
         Updater.Start();
+        Tools.Health.StartNudges(); // weekly quiet check, speaks up only when something is red
 
         if (updated >= 0 && tray != null)
             tray.ShowBalloonTip(4000, $"Knack updated to {Updater.Current.ToString(3)}",

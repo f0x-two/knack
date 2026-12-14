@@ -99,7 +99,7 @@ internal sealed class Palette : IDisposable
         Action<string, Action<List<Item>>, System.Threading.CancellationToken> Fill, int PauseMs = 0, bool Live = false);
 
     static Source[]? sources;
-    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source };
+    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source, Health.Source };
 
     public static Source? SourceFor(string text, out string query)
     {
@@ -249,6 +249,8 @@ internal sealed class Palette : IDisposable
             "net network internet bandwidth wifi download upload traffic connections online data usage", Fill: "net "));
         list.Add(new("Duplicate finder: files you have twice", "Same files under different names · frees space · to the Recycle Bin", "", () => { },
             "dupes duplicates duplicate copies same identical files clean free space", Fill: "dupes "));
+        list.Add(new("PC health check", "One report card: drives, memory, startup, updates, Downloads, Recycle Bin · fix buttons", "", () => { },
+            "health check checkup check-up report doctor scan status pc care problems fix optimise optimize tune up", Fill: "health "));
         list.Add(new("Tidy Downloads", "Your Downloads by kind and age · clear old installers and unpacked zips", "", () => { },
             "tidy downloads clean cleanup clutter old installers zips organise organize", Fill: "tidy "));
         list.Add(new("Send feedback: report a bug", "Something not working? Tell the maker", "", () => Feedback.Open(true),

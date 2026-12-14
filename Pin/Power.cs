@@ -44,7 +44,7 @@ internal static class Power
         t.Start();
     }
 
-    static void EmptyBin() => SHEmptyRecycleBin(IntPtr.Zero, null, 0x1 | 0x2 /* no confirmation, no progress */);
+    internal static void EmptyBin() => SHEmptyRecycleBin(IntPtr.Zero, null, 0x1 | 0x2 /* no confirmation, no progress */);
 
     [DllImport("user32.dll")] static extern bool LockWorkStation();
     [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);

@@ -43,6 +43,9 @@ public sealed class AppSettings
     public bool WinKeyOpensPalette { get; set; }
     /// <summary>Show the guide of everything you can type beside the palette (Ctrl+H in the palette toggles it).</summary>
     public bool PaletteGuide { get; set; } = true;
+    /// <summary>The weekly quiet health check that speaks up only when something needs fixing.</summary>
+    public bool HealthNudge { get; set; } = true;
+    public DateTime? LastHealthNudge { get; set; }
     /// <summary>Palette rows pinned to the top, in order.</summary>
     public List<Favourite> Favourites { get; set; } = new();
     /// <summary>Boost switched the power plan from this one; turning Boost off goes back to it.</summary>

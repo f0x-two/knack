@@ -72,6 +72,29 @@ internal static class ToolsTest
         var info = Feedback.SystemInfo();
         Check("feedback: system info has no names", !info.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) && info.StartsWith("Knack "), info.Split('\n')[0]);
 
+        // health (read-only on this PC; levels on made-up numbers)
+        var hsw = System.Diagnostics.Stopwatch.StartNew();
+        var quick = Health.QuickChecks();
+        lines.Add("     health on this PC: " + string.Join(" | ", quick.Select(c => $"{c.Name}: {c.Level} ({c.Detail})")));
+        Check("health: quick checks read drives, memory, startup, bin, restart", quick.Any(c => c.Key.StartsWith("drive:")) &&
+              new[] { "memory", "startup", "bin", "restart" }.All(k => quick.Any(c => c.Key == k)), $"{hsw.ElapsedMilliseconds} ms");
+        Check("health: drive levels", Health.Drive(@"C:\", "", 1000L << 30, 20L << 30).Level == Health.Level.Fix &&
+              Health.Drive(@"C:\", "", 1000L << 30, 120L << 30).Level == Health.Level.Look && Health.Drive(@"C:\", "", 1000L << 30, 500L << 30).Level == Health.Level.Good &&
+              Health.Drive(@"E:\", "", 100L << 30, 8L << 30).Level == Health.Level.Fix);
+        Check("health: startup, updates, bin, downloads, restart levels",
+              Health.StartupLevel(5).Level == Health.Level.Good && Health.StartupLevel(12).Level == Health.Level.Look && Health.StartupLevel(22).Level == Health.Level.Fix &&
+              Health.UpdatesLevel(0).Level == Health.Level.Good && Health.UpdatesLevel(3).Level == Health.Level.Look && Health.UpdatesLevel(12).Level == Health.Level.Fix &&
+              Health.BinLevel(0, 0).Run == null && Health.BinLevel(25L << 30, 9).Level == Health.Level.Fix && Health.BinLevel(25L << 30, 9).Confirm != null &&
+              Health.DownloadsLevel(4L << 30, 0).Level == Health.Level.Good && Health.DownloadsLevel(4L << 30, 2L << 30).Level == Health.Level.Look &&
+              Health.RestartLevel(true, TimeSpan.FromHours(5)).Level == Health.Level.Look && Health.RestartLevel(false, TimeSpan.FromDays(20)).Level == Health.Level.Look &&
+              Health.RestartLevel(false, TimeSpan.FromDays(2)).Level == Health.Level.Good);
+        var hrows = Health.Rows(quick);
+        Check("health: worst first, summary on top, fixes go to the right tool", hrows[0].Tags == Palette.InfoTag &&
+              hrows.Skip(1).Where(r => r.Tags.StartsWith("health drive:")).All(r => r.Fill?.StartsWith("space ") == true) &&
+              hrows.Where(r => r.Tags == "health startup").All(r => r.Fill == "startup "), hrows[0].Name);
+        Check("health: emptying the bin asks first", hrows.Where(r => r.Tags == "health bin" && r.Hint != "Empty").All(r => r.Confirm != null));
+        Check("health: in the palette", Palette.Search(Palette.Actions(IntPtr.Zero), "checkup").FirstOrDefault()?.Fill == "health ");
+
         // new apps reach the palette: a throwaway Start menu shortcut appears in the apps list on its own, then goes again
         const string fakeName = "Knack Test App Zq";
         var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), fakeName + ".lnk");
