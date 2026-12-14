@@ -321,6 +321,7 @@ internal sealed class MediaCard : Window
 
         // Scroll anywhere on the card for volume.
         PreviewMouseWheel += (_, e) => { volume.Value = Math.Clamp(volume.Value + Math.Sign(e.Delta) * 2, 0, 100); e.Handled = true; };
+        SizeChanged += (_, _) => PlaceBottomCentre(); // stay centred if the content changes size
         MouseEnter += (_, _) => hideTimer.Stop();
         MouseLeave += (_, _) => hideTimer.Start();
         hideTimer.Tick += (_, _) => { hideTimer.Stop(); if (!IsMouseOver) Hide(); };
@@ -344,20 +345,30 @@ internal sealed class MediaCard : Window
         return b;
     }
 
+    /// <summary>Show it at the bottom centre of the screen the mouse is on, just above the taskbar.</summary>
     public void ShowNearMouse()
     {
+        Native.GetCursorPos(out var p);
+        screen = Native.MonitorFromPoint(p, Native.MONITOR_DEFAULTTONEAREST);
         Show();
         UpdateLayout();
+        PlaceBottomCentre();
+        hideTimer.Start();
+    }
+
+    IntPtr screen;
+
+    void PlaceBottomCentre()
+    {
+        if (screen == IntPtr.Zero || !IsVisible) return;
         var hwnd = new WindowInteropHelper(this).Handle;
-        Native.GetCursorPos(out var p);
         var info = new Native.MONITORINFOEX { cbSize = Marshal.SizeOf<Native.MONITORINFOEX>() };
-        Native.GetMonitorInfo(Native.MonitorFromPoint(p, Native.MONITOR_DEFAULTTONEAREST), ref info);
+        if (!Native.GetMonitorInfo(screen, ref info)) return;
         Native.GetWindowRect(hwnd, out var r);
         var w = info.rcWork;
-        int x = Math.Clamp(p.X + 16, w.Left + 8, w.Right - r.Width - 8);
-        int y = Math.Clamp(p.Y + 16, w.Top + 8, w.Bottom - r.Height - 8);
+        int x = w.Left + (w.Width - r.Width) / 2;
+        int y = w.Bottom - r.Height - 16;
         Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
-        hideTimer.Start();
     }
 
     public void Show(MediaPlayer.NowPlaying? now, int vol)
