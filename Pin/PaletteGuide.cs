@@ -23,12 +23,14 @@ internal static class PaletteGuide
             new(":fire", "Emoji", ":"),
             new("sym deg", "Symbols: ° © → ½…", "sym "),
             new("qr text", "Send text or a link to your phone", "qr "),
+            new("send budget", "Send a file to your phone", "send "),
             new("yt  w  r  a  m", "Search YouTube, Wikipedia, Reddit, Amazon, Maps", "yt "),
             new("gh  img  g", "GitHub, images, your search engine", "g "),
         }),
         ("PC care", new Entry[]
         {
             new("health", "PC report card with fix buttons", "health "),
+            new("uninstall", "Apps by size, remove + clear leftovers", "uninstall "),
             new("boost", "What's slowing the PC, close apps", "boost "),
             new("graphs", "Live CPU and memory graphs by app", "graphs"),
             new("net", "What's using your internet", "net "),

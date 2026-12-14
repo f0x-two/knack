@@ -13,6 +13,8 @@ public partial class App : Application
     const string MutexName = "Knack.SingleInstance.v1";
     const string ShowEventName = "Knack.ShowWindow.v1";
     const string SceneEventName = "Knack.RunScene.v1";
+    const string SendEventName = "Knack.SendToPhone.v1";
+    static string SendRequestFile => System.IO.Path.Combine(SettingsStore.Folder, "send-request.txt");
     static string SceneRequestFile => System.IO.Path.Combine(SettingsStore.Folder, "scene-request.txt");
 
     Mutex? mutex;
@@ -236,6 +238,9 @@ public partial class App : Application
         // `Knack.exe --scene "Name"` sets up a scene (e.g. from a desktop shortcut), via the copy already running.
         int sceneArg = Array.FindIndex(e.Args, a => a.Equals("--scene", StringComparison.OrdinalIgnoreCase));
         string? sceneName = sceneArg >= 0 && sceneArg + 1 < e.Args.Length ? e.Args[sceneArg + 1] : null;
+        // `Knack.exe --send file1 file2…` (Explorer's Send to → Phone) shows the QR for those files.
+        int sendArg = Array.FindIndex(e.Args, a => a.Equals("--send", StringComparison.OrdinalIgnoreCase));
+        string[]? sendFiles = sendArg >= 0 ? e.Args.Skip(sendArg + 1).Where(a => !a.StartsWith("--")).ToArray() : null;
         // First run from Downloads (or anywhere): install for this user and hand over to the installed copy.
         if (first && !Has("--portable") && !Has("--updated") && !Installer.IsInstalledCopy(Environment.ProcessPath))
         {
@@ -253,7 +258,13 @@ public partial class App : Application
         {
             try
             {
-                if (sceneName != null)
+                if (sendFiles != null)
+                {
+                    System.IO.Directory.CreateDirectory(SettingsStore.Folder);
+                    System.IO.File.WriteAllLines(SendRequestFile, sendFiles);
+                    EventWaitHandle.OpenExisting(SendEventName).Set();
+                }
+                else if (sceneName != null)
                 {
                     System.IO.File.WriteAllText(SceneRequestFile, sceneName);
                     EventWaitHandle.OpenExisting(SceneEventName).Set();
@@ -282,6 +293,19 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(() => RunSceneNamed(name));
             }
         }) { IsBackground = true, Name = "Knack scene listener" }.Start();
+
+        var sendEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SendEventName);
+        new Thread(() =>
+        {
+            while (sendEvent.WaitOne())
+            {
+                string[] files;
+                try { files = System.IO.File.ReadAllLines(SendRequestFile).Where(l => l.Trim().Length > 0).ToArray(); System.IO.File.Delete(SendRequestFile); }
+                catch { continue; }
+                Dispatcher.BeginInvoke(() => Tools.PhoneSend.Open(files));
+            }
+        }) { IsBackground = true, Name = "Knack send listener" }.Start();
+        if (sendFiles is { Length: > 0 }) Dispatcher.BeginInvoke(() => Tools.PhoneSend.Open(sendFiles), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         // The uninstaller asks the running copy to quit properly (so pinned and faded windows go back to normal).
         var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Installer.QuitEventName);

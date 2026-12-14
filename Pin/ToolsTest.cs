@@ -95,6 +95,60 @@ internal static class ToolsTest
         Check("health: emptying the bin asks first", hrows.Where(r => r.Tags == "health bin" && r.Hint != "Empty").All(r => r.Confirm != null));
         Check("health: in the palette", Palette.Search(Palette.Actions(IntPtr.Zero), "checkup").FirstOrDefault()?.Fill == "health ");
 
+        // uninstaller (reads the real list; the cleanup runs on throwaway folders)
+        var apps = Uninstaller.Load();
+        Check("uninstall: reads installed apps", apps.Count > 5, $"{apps.Count} apps · biggest: " + string.Join(", ", apps.OrderByDescending(a => a.Bytes).Take(3).Select(a => $"{a.Name} {SpaceFinder.Size(a.Bytes)}")));
+        Check("uninstall: MSI repair becomes remove", Uninstaller.Split("MsiExec.exe /I{12345678-AAAA-BBBB-CCCC-123456789012}") == ("MsiExec.exe", "/X{12345678-AAAA-BBBB-CCCC-123456789012}"));
+        Check("uninstall: quoted and unquoted commands", Uninstaller.Split("\"C:\\Program Files\\Foo\\unins000.exe\" /SILENT") == (@"C:\Program Files\Foo\unins000.exe", "/SILENT") &&
+              Uninstaller.Split(@"C:\Program Files\Bar App\uninstall.exe /S") == (@"C:\Program Files\Bar App\uninstall.exe", "/S"));
+        Check("uninstall: names without versions", Uninstaller.CleanName("Notepad++ (64-bit x64)") == "Notepad++" && Uninstaller.CleanName("7-Zip 24.08 (x64)") == "7-Zip" &&
+              Uninstaller.CleanName("VLC media player") == "VLC media player" && Uninstaller.CleanName("Python 3.12.1 (64-bit)") == "Python",
+              $"{Uninstaller.CleanName("Notepad++ (64-bit x64)")} | {Uninstaller.CleanName("7-Zip 24.08 (x64)")} | {Uninstaller.CleanName("Python 3.12.1 (64-bit)")}");
+        var ut = Path.Combine(Path.GetTempPath(), "knack-uninstall-test-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            var r1 = Directory.CreateDirectory(Path.Combine(ut, "Roaming")).FullName;
+            var r2 = Directory.CreateDirectory(Path.Combine(ut, "Programs")).FullName;
+            Directory.CreateDirectory(Path.Combine(r1, "Notepad++"));
+            Directory.CreateDirectory(Path.Combine(r2, "Notepad++"));
+            Directory.CreateDirectory(Path.Combine(r1, "Python"));
+            Directory.CreateDirectory(Path.Combine(r2, "Python", "Python311"));
+            Directory.CreateDirectory(Path.Combine(r1, "Unrelated"));
+            var gone = new Uninstaller.App("k", "Notepad++ (64-bit x64)", "Notepad++ Team", "8.7", 0, Path.Combine(r2, "Notepad++"), "", null);
+            var still = new List<Uninstaller.App> { new("k2", "Python 3.11.4 (64-bit)", "Python", "3.11", 0, Path.Combine(r2, "Python", "Python311"), "", null) };
+            var left = Uninstaller.Leftovers(gone, still, new[] { r1, r2 });
+            Check("uninstall: finds the folders a removed app left", left.Count == 2 && left.All(l => l.EndsWith("Notepad++")), string.Join(", ", left.Select(l => l[ut.Length..])));
+            var py = Uninstaller.Leftovers(gone with { Name = "Python 3.12.1 (64-bit)", Location = "" }, still, new[] { r1, r2 });
+            Check("uninstall: never a folder another installed app still uses", py.Count == 0, string.Join(", ", py));
+        }
+        finally { try { Directory.Delete(ut, true); } catch { } }
+
+        // send to phone (a loopback server: nothing reaches the network, no firewall prompt)
+        var lan = PhoneSend.LanAddress();
+        Check("send: finds this PC's home network address", lan != null, lan?.ToString().Split('.')[0] + ".x.x.x");
+        var st = Path.Combine(Path.GetTempPath(), "knack-send-test-" + Guid.NewGuid().ToString("N")[..6]);
+        Directory.CreateDirectory(st);
+        try
+        {
+            var f1 = Path.Combine(st, "hello wörld.bin");
+            var payload = new byte[3_000_000]; new Random(4).NextBytes(payload);
+            File.WriteAllBytes(f1, payload);
+            using var srv = new PhoneSend.Server(new List<string> { f1 }, System.Net.IPAddress.Loopback, bind: System.Net.IPAddress.Loopback);
+            bool finished = false;
+            srv.Progress += (_, _, _, f) => { if (f) finished = true; };
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            var got = http.GetByteArrayAsync(srv.Url).GetAwaiter().GetResult();
+            Check("send: the phone gets the exact file", got.AsSpan().SequenceEqual(payload) && finished, $"{got.Length:N0} bytes · {srv.Url.Replace(srv.Token, "<secret>")}");
+            var wrong = http.GetAsync(srv.Url.Replace(srv.Token, "0000")).GetAwaiter().GetResult();
+            Check("send: a wrong address gets nothing", (int)wrong.StatusCode == 404);
+            var sneaky = http.GetAsync(srv.Url[..srv.Url.LastIndexOf('/')] + "/..%5C..%5Cwindows%5Cwin.ini").GetAwaiter().GetResult();
+            Check("send: only the picked files", (int)sneaky.StatusCode == 404);
+            var cd = http.GetAsync(srv.Url).GetAwaiter().GetResult().Content.Headers.ContentDisposition;
+            Check("send: the phone saves it under its own name", cd?.FileNameStar == "hello wörld.bin", cd?.ToString() ?? "");
+        }
+        finally { try { Directory.Delete(st, true); } catch { } }
+        Check("send: \"send feedback\" stays a normal search", PhoneSend.QueryOf("send feedback") == null && PhoneSend.QueryOf("send budget") == "budget");
+
         // new apps reach the palette: a throwaway Start menu shortcut appears in the apps list on its own, then goes again
         const string fakeName = "Knack Test App Zq";
         var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), fakeName + ".lnk");

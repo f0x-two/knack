@@ -108,6 +108,14 @@ File Explorer or the file's usual app.
   updates, Downloads, the Recycle Bin and a pending restart get a green, amber or red light, worst first. Enter on a
   row opens the tool that fixes it. Once a week Knack checks quietly and only speaks up when something is red (the
   last row turns that off).
+- **Uninstaller (v0.29):** `uninstall` lists your apps biggest first with size bars (`uninstall steam` filters).
+  Enter twice runs the app's own uninstaller; when it's gone, Knack finds the folders it left in AppData, ProgramData
+  and Program Files (exact name matches only, never a folder another app still uses) and offers them at the top of the
+  list, to the Recycle Bin.
+- **Send a file to your phone (v0.29):** `send budget` finds files (`send ` lists recent ones), or right-click a file in
+  File Explorer → Send to → Phone (Knack). A QR code appears; the phone's camera downloads the file straight from this PC
+  over your Wi-Fi. No cloud, no app. Only the picked files, at a random secret address, and only while the window is
+  open. The first time, Windows Firewall may ask to let Knack talk on private networks: allow it.
 - **Typos:** "restrat", "notpad" or "bost" find Restart, Notepad++ and Boost before offering a web search.
 - **Settings jumps:** type `bluetooth`, `display`, `default apps`, `mic`, `env`, `device manager`… and Enter opens that
   exact page of Windows Settings, or the classic tool (about 100 of them).

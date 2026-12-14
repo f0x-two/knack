@@ -54,6 +54,7 @@ public static class Installer
     public static void Register(string exe, string name = Name, bool? startWithWindows = null)
     {
         try { if (!File.Exists(ShortcutPath(name))) CreateShortcut(ShortcutPath(name), exe, "Window zones, scenes, spotlight and more"); } catch { }
+        if (name == Name) Tools.PhoneSend.RegisterSendTo(exe); // right-click → Send to → Phone (Knack)
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(UninstallRoot + name);
@@ -101,6 +102,7 @@ public static class Installer
             catch { /* not running */ }
         }
         try { File.Delete(ShortcutPath(name)); } catch { }
+        if (name == Name) Tools.PhoneSend.RemoveSendTo();
         try { Registry.CurrentUser.DeleteSubKeyTree(UninstallRoot + name, false); } catch { }
         try { using var run = Registry.CurrentUser.OpenSubKey(RunKey, true); run?.DeleteValue(name, false); } catch { }
         if (deleteSettings) try { Directory.Delete(SettingsStore.Folder, true); } catch { }
@@ -118,10 +120,11 @@ public static class Installer
 
     // ---- Start menu shortcut via IShellLink ----
 
-    internal static void CreateShortcut(string lnk, string target, string description)
+    internal static void CreateShortcut(string lnk, string target, string description, string args = "")
     {
         var link = (IShellLinkW)new ShellLink();
         link.SetPath(target);
+        if (args.Length > 0) link.SetArguments(args);
         link.SetWorkingDirectory(Path.GetDirectoryName(target)!);
         link.SetDescription(description);
         link.SetIconLocation(target, 0);

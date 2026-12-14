@@ -68,7 +68,7 @@ internal static class Snapshot
         foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book",
                      "f budget", "f ", "f zzz", ":fire", ":heart", ":", "sym deg", "sym arrow", "sym shrug", "qr", "qr hello there", "kill", "frozen", "emoji", "recent", "phone", "find file", "index", "lock", "restart", "shut", "sleep", "screen", "bin", "fire", "spot",
                      "bluetooth", "display", "mic", "env", "default apps", "dark", "install", "install ", "install vlc", "updates", "updates ", "startup", "startup ", "startup steam",
-                     "space", "space ", "space C:\\", "space engineers", "boost", "boost ", "slow", "disk", "uninstall", "windirstat", "treemap", "graphs", "task manager", "net", "net ", "dupes", "dupes ", "health", "health ", "checkup", "tidy", "tidy ", "tidy archives", "feedback", "bug", "idea", "network", "duplicates" })
+                     "space", "space ", "space C:\\", "space engineers", "boost", "boost ", "slow", "disk", "uninstall", "windirstat", "treemap", "graphs", "task manager", "net", "net ", "dupes", "dupes ", "health", "health ", "checkup", "uninstall", "uninstall ", "uninstall steam", "send", "send ", "send feedback", "send budget", "tidy", "tidy ", "tidy archives", "feedback", "bug", "idea", "network", "duplicates" })
             lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q, now: true).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
         // How bookmark targets are read: address with/without scheme, LAN address, quoted path, env var, junk.
@@ -78,7 +78,7 @@ internal static class Snapshot
             .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
         lines.Insert(1, "(arranged, nothing typed): " + string.Join(" | ", Tools.Palette.Search(items, "").Take(9).Select(i => i.Name + (Tools.Favourites.IsPinned(i) ? " ★" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
-        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth", "empty recycle bin", "health " })
+        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth", "empty recycle bin", "health ", "uninstall ", "send " })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();
@@ -90,7 +90,7 @@ internal static class Snapshot
             p.Close();
         }
         // The Space map and Boost's live graphs, on made-up data.
-        foreach (var (tool, file) in new (Window, string)[] { (new Tools.SpaceMap(@"C:\", demo: true), "space-map.png"), (new Tools.BoostGraphs(demo: true), "boost-graphs.png"), (new Tools.Feedback(true), "feedback.png") })
+        foreach (var (tool, file) in new (Window, string)[] { (new Tools.SpaceMap(@"C:\", demo: true), "space-map.png"), (new Tools.BoostGraphs(demo: true), "boost-graphs.png"), (new Tools.Feedback(true), "feedback.png"), (DemoSend(), "send-window.png") })
         {
             tool.WindowStartupLocation = WindowStartupLocation.Manual;
             tool.Left = -20000; tool.Top = -20000; tool.ShowActivated = false;
@@ -217,4 +217,17 @@ internal static class Snapshot
         using var fs = File.Create(path);
         enc.Save(fs);
     }
+
+    /// <summary>The send-to-phone window on a made-up file and address (served on loopback only).</summary>
+    static Window DemoSend()
+    {
+        var f = Path.Combine(Path.GetTempPath(), "knack-snap", "Holiday photos.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllBytes(f, new byte[48 << 20 >> 4]);
+        var srv = new Tools.PhoneSend.Server(new List<string> { f }, System.Net.IPAddress.Parse("192.168.1.20"), bind: System.Net.IPAddress.Loopback);
+        var w = new Tools.SendWindow(srv);
+        w.Closed += (_, _) => srv.Dispose();
+        return w;
+    }
+
 }

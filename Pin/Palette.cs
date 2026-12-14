@@ -99,7 +99,7 @@ internal sealed class Palette : IDisposable
         Action<string, Action<List<Item>>, System.Threading.CancellationToken> Fill, int PauseMs = 0, bool Live = false);
 
     static Source[]? sources;
-    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source, Health.Source };
+    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source, NetWatch.Source, Dupes.Source, Tidy.Source, Health.Source, Uninstaller.Source, PhoneSend.Source };
 
     public static Source? SourceFor(string text, out string query)
     {
@@ -249,6 +249,10 @@ internal sealed class Palette : IDisposable
             "net network internet bandwidth wifi download upload traffic connections online data usage", Fill: "net "));
         list.Add(new("Duplicate finder: files you have twice", "Same files under different names · frees space · to the Recycle Bin", "", () => { },
             "dupes duplicates duplicate copies same identical files clean free space", Fill: "dupes "));
+        list.Add(new("Uninstall apps", "Your apps biggest first · runs the app's own uninstaller, then clears what it leaves behind", "", () => { },
+            "uninstall remove delete apps programs software leftovers installed size", Fill: "uninstall "));
+        list.Add(new("Send a file to your phone", "Pick a file, scan the QR code · downloads over Wi-Fi, straight from this PC", "", () => { },
+            "send file phone mobile transfer share qr download android iphone", Fill: "send "));
         list.Add(new("PC health check", "One report card: drives, memory, startup, updates, Downloads, Recycle Bin · fix buttons", "", () => { },
             "health check checkup check-up report doctor scan status pc care problems fix optimise optimize tune up", Fill: "health "));
         list.Add(new("Tidy Downloads", "Your Downloads by kind and age · clear old installers and unpacked zips", "", () => { },
