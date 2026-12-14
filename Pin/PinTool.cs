@@ -64,7 +64,7 @@ internal sealed class PinTool : IDisposable
             if (IsTarget(fg))
             {
                 Toggle(fg);
-                Hud.ShowMessage(fg, "Pin", IsPinned(fg) ? "Pinned on top" : "Unpinned");
+                Hud.ShowPin(IsPinned(fg));
             }
         }
         return IntPtr.Zero;
@@ -205,7 +205,7 @@ internal sealed class PinTool : IDisposable
                 SetAlpha(win, AlphaOf(win) + Math.Sign(delta) * Step);
                 System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
                 {
-                    Hud.ShowOpacity(win, AlphaOf(win));
+                    Hud.ShowOpacity(AlphaOf(win));
                     Changed?.Invoke();
                 });
                 return new IntPtr(1); // swallow the scroll so the window underneath doesn't scroll too
