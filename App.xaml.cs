@@ -105,6 +105,16 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Tests only: app store, startup cleaner, space finder, Boost on this PC's data, read-only (see PcCareTest).
+        int tcare = Array.FindIndex(e.Args, a => a.Equals("--test-pccare", StringComparison.OrdinalIgnoreCase));
+        if (tcare >= 0 && tcare + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            try { Tools.PcCareTest.Run(e.Args[tcare + 1]); }
+            catch (Exception x) { System.IO.File.WriteAllText(e.Args[tcare + 1], "CRASHED " + x); }
+            Shutdown();
+            return;
+        }
         int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
         if (tfiles >= 0 && tfiles + 1 < e.Args.Length)
         {

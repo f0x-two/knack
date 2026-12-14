@@ -84,21 +84,63 @@ internal sealed class Palette : IDisposable
     /// <see cref="NoPin"/> marks rows that can't be pinned (placeholders).</param>
     /// <param name="Saved">For files and emoji: how to save the row as a favourite.</param>
     /// <param name="Confirm">Needs Enter twice: the row shows this text after the first.</param>
+    /// <param name="Stay">Run without closing the palette, then refresh the list (toggles, closing apps in Boost…).</param>
     public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null,
-        Action? Alt = null, string Id = "", Favourite? Saved = null, string? Confirm = null);
+        Action? Alt = null, string Id = "", Favourite? Saved = null, string? Confirm = null, bool Stay = false);
 
     public const string NoPin = "-";
+
+    /// <summary>A palette mode that fills in from the background: file search, the app store, drive sizes, Boost…
+    /// <paramref name="QueryOf"/> says whether the text is for it (and what's left after its word); Fill pushes rows,
+    /// once or several times (Live ones keep pushing until cancelled).</summary>
+    public sealed record Source(Func<string, string?> QueryOf, Func<string, string> Waiting,
+        Action<string, Action<List<Item>>, System.Threading.CancellationToken> Fill, int PauseMs = 0, bool Live = false);
+
+    static Source[]? sources;
+    static Source[] Sources => sources ??= new[] { FileSearch.Source, AppStore.Search, AppStore.Updates, StartupApps.Source, SpaceFinder.Source, Boost.Source };
+
+    public static Source? SourceFor(string text, out string query)
+    {
+        foreach (var s in Sources)
+            if (s.QueryOf(text) is { } q) { query = q; return s; }
+        query = "";
+        return null;
+    }
+
+    /// <summary>"install vlc" → After(text, "install") = "vlc"; null when the text doesn't start with the word and a space.</summary>
+    public static string? After(string text, string word)
+    {
+        var t = text.TrimStart();
+        return t.StartsWith(word + " ", StringComparison.OrdinalIgnoreCase) ? t[(word.Length + 1)..].Trim() : null;
+    }
+
+    /// <summary>A tray notification, from any thread.</summary>
+    public static void Tell(string title, string text) =>
+        Application.Current?.Dispatcher.BeginInvoke(() => (Application.Current as App)?.Notify(title, text.Length > 0 ? text : " "));
+
+    /// <summary>A row that only shows information: Enter does nothing.</summary>
+    public static Item Info(string name, string hint = "") => new(name, hint, "", () => { }, InfoTag, Id: NoPin, Stay: true);
+
+    public const string InfoTag = "\u0001info";
+
+    /// <summary>Where the selection starts: past a summary row at the top (Enter on it would do nothing).</summary>
+    public static int FirstUseful(List<Item> rows) => rows.Count > 1 && rows[0].Tags == InfoTag && rows[1].Tags != InfoTag ? 1 : 0;
 
     const int MaxShownRows = 9;
 
     /// <summary>What the palette shows for what's typed: matching actions, windows and apps, plus web search rows.
     /// "yt cats" puts the YouTube search first; any other text gets a web search as the last visible row.</summary>
-    /// <param name="filesNow">Run a file search ("f …") right away; the palette window does it in the background instead.</param>
-    public static List<Item> Search(List<Item> all, string query, bool filesNow = false)
+    /// <param name="now">Fill background modes (file search, app store…) right away; the palette window does it in the background instead.</param>
+    public static List<Item> Search(List<Item> all, string query, bool now = false)
     {
-        if (FileSearch.QueryOf(query) is { } fq)
-            return filesNow ? FileSearch.Items(fq)
-                : new() { new(fq.Length == 0 ? "Recent files…" : $"Looking for files called \"{fq}\"…", "", "", () => { }, Fill: query, Id: NoPin) };
+        if (SourceFor(query, out var sq) is { } src)
+        {
+            if (!now) return new() { new(src.Waiting(sq), "", "", () => { }, Fill: query, Id: NoPin, Stay: true) };
+            var last = new List<Item>();
+            using var cts = new System.Threading.CancellationTokenSource();
+            src.Fill(sq, l => { last = l; if (src.Live) cts.Cancel(); }, cts.Token);
+            return last;
+        }
         if (query.Trim().Length == 0) return Favourites.Arrange(all, SearchHistory.Frequent(4));
         if (Emoji.QueryOf(query) is { } eq) return Emoji.Items(eq.Query, eq.SymbolsOnly);
         if (PhoneQr.QueryOf(query) is { } qq)
@@ -182,6 +224,16 @@ internal sealed class Palette : IDisposable
         list.Add(PhoneQr.HelpItem());
         list.Add(new("Force quit an app", "Click a frozen window to close it at once", K("forcequit"), ForceQuit.Start,
             "kill end task frozen not responding hung stuck crash close terminate"));
+        list.Add(new("What's slowing my PC down", "Boost: live CPU and memory by app, close the heavy ones, faster power plan", "", () => { },
+            "boost slow lag laggy performance speed up optimize optimise resources cpu ram memory task manager hog fps", Fill: "boost "));
+        list.Add(new("Install an app", "Type install and its name, like install vlc · from winget, Windows' own app store", "", () => { },
+            "install app store get download program software winget new", Fill: "install "));
+        list.Add(new("Update your apps", "Finds apps with a newer version · update one or all", "", () => { },
+            "updates update upgrade apps outdated winget new versions", Fill: "updates "));
+        list.Add(new("Startup apps", "What starts with Windows · Enter turns each off or on", "", () => { },
+            "startup boot start with windows slow startup autostart launch at login cleaner", Fill: "startup "));
+        list.Add(new("Space finder: what's filling your drives", "Biggest folders first · go in, open in Explorer, recycle", "", () => { },
+            "space disk drive storage full free up big large folders size cleanup", Fill: "space "));
 
         list.Add(new("Put every app back in its home", "App homes", K("home"), () => AppHomes.PutAllHome()));
         list.Add(new("Unpin and unfade all windows", "Pin & fade", "", () => App.Pin?.ResetAll()));
@@ -218,6 +270,7 @@ internal sealed class Palette : IDisposable
         list.AddRange(Bookmarks.Items());
         list.AddRange(Favourites.Extras()); // pinned files and emoji, so typing finds them
         list.AddRange(WebSearch.HelpItems());
+        list.AddRange(SettingsJumps.Items()); // "bluetooth", "display", "default apps"… open that page of Windows Settings
 
         if (SettingsStore.Demo) return list; // public screenshots: keep this PC's windows and apps out
 
@@ -316,7 +369,7 @@ internal sealed class PaletteWindow : Window
         box.TextChanged += (_, _) => Requery();
         PreviewKeyDown += OnKey;
         // Closing deactivates the window too; calling Close() again mid-close throws and used to crash Knack.
-        Closing += (_, _) => closing = true;
+        Closing += (_, _) => { closing = true; sourceRun?.Cancel(); };
         Deactivated += (_, _) => { if (!running && !closing) Close(); };
         Render();
     }
@@ -355,7 +408,7 @@ internal sealed class PaletteWindow : Window
     internal void SetQuery(string q)
     {
         box.Text = q;
-        if (FileSearch.QueryOf(q) != null) { shown = Palette.Search(all, q, filesNow: true); selected = 0; Render(); }
+        if (Palette.SourceFor(q, out _) != null) { shown = Palette.Search(all, q, now: true); selected = Palette.FirstUseful(shown); Render(); }
     }
 
     /// <summary>Snapshots only: show the selected row's "press Enter again" state without running anything.</summary>
@@ -365,29 +418,43 @@ internal sealed class PaletteWindow : Window
     }
 
     int searchId;
+    System.Threading.CancellationTokenSource? sourceRun;
 
-    /// <summary>Match what's typed. File searches go to Windows Search in the background and fill in a moment later.</summary>
-    void Requery()
+    /// <summary>Match what's typed. Background modes (file search, app store, drive sizes, Boost) fill in a moment later,
+    /// some several times. <paramref name="keepSelection"/>: refresh after a stay-open row ran, keeping the place.</summary>
+    void Requery(bool keepSelection = false)
     {
         var text = box.Text;
-        shown = Palette.Search(all, text);
-        selected = 0;
+        sourceRun?.Cancel();
+        sourceRun = null;
+        int id = ++searchId;
+        var src = Palette.SourceFor(text, out var sq);
+        if (!(keepSelection && src != null)) // a refresh keeps the old rows until the new ones arrive
+        {
+            shown = Palette.Search(all, text);
+            selected = keepSelection ? Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1)) : 0;
+        }
         confirming = null;
         Render();
-        int id = ++searchId;
-        if (FileSearch.QueryOf(text) is not { } fq) return;
+        if (src == null) return;
+        var cts = sourceRun = new System.Threading.CancellationTokenSource();
+        bool first = !keepSelection;
         System.Threading.Tasks.Task.Run(async () =>
         {
-            if (fq.Length > 0) await System.Threading.Tasks.Task.Delay(120); // wait for a pause in typing
-            if (id != searchId) return null;
-            try { return FileSearch.Items(fq); } catch { return null; }
-        }).ContinueWith(t => Dispatcher.BeginInvoke(() =>
-        {
-            if (id != searchId || closing || t.Result == null) return;
-            shown = t.Result;
-            selected = 0;
-            Render();
-        }));
+            try
+            {
+                if (src.PauseMs > 0 && sq.Length > 0) await System.Threading.Tasks.Task.Delay(src.PauseMs, cts.Token); // a pause in typing
+                src.Fill(sq, list => Dispatcher.BeginInvoke(() =>
+                {
+                    if (id != searchId || closing || cts.IsCancellationRequested) return;
+                    shown = list;
+                    selected = first ? Palette.FirstUseful(list) : Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1));
+                    first = false;
+                    Render();
+                }), cts.Token);
+            }
+            catch { }
+        });
     }
 
     static Native.POINT MousePos() { Native.GetCursorPos(out var p); return p; }
@@ -454,8 +521,14 @@ internal sealed class PaletteWindow : Window
             return;
         }
         // Learn what was picked for what was typed (files learn when they open; see FileSearch.Open).
-        if (FileSearch.QueryOf(box.Text) == null && !SettingsStore.Demo) SearchHistory.RecordPick(item, box.Text);
+        if (Palette.SourceFor(box.Text, out _) == null && !SettingsStore.Demo) SearchHistory.RecordPick(item, box.Text);
         if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
+        if (item.Stay)
+        {
+            try { item.Run(); } catch { }
+            Requery(keepSelection: true);
+            return;
+        }
         running = true;
         Close();
         // Switching windows: go straight there while Knack still may set the foreground window.

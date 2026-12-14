@@ -78,6 +78,20 @@ search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
 File Explorer or the file's usual app.
 
+**PC care (v0.21):**
+- **App store:** `install vlc` finds apps through winget (Windows' own package manager); Enter twice installs one in the
+  background and Knack tells you when it's done. `updates` lists apps with a newer version: update one, or all at once.
+- **Startup apps:** `startup` lists everything that starts with Windows; Enter turns one off or back on (the same switch
+  Task Manager uses, nothing is deleted). Entries for all users need admin, so Knack opens Task Manager for those.
+- **Space finder:** `space` shows your drives; Enter measures one, biggest folders first, filling in as it goes. Enter
+  goes into a folder, Ctrl+Enter opens it in File Explorer, and a row moves it to the Recycle Bin (Enter twice; never
+  offered for drives, Windows' folders or your main folders).
+- **Boost:** `boost` (or "slow") shows live CPU and memory and the apps using the most. Enter closes an app the normal
+  way, Ctrl+Enter force quits it. Also: switch to the High performance power plan and back, and restart Windows Explorer
+  when the taskbar gets stuck. Windows' own processes are never listed.
+- **Settings jumps:** type `bluetooth`, `display`, `default apps`, `mic`, `env`, `device manager`… and Enter opens that
+  exact page of Windows Settings, or the classic tool (about 100 of them).
+
 **Smarter suggestions (v0.20):** the palette learns what you pick. Pick Spotlight after typing `sp` a couple of times
 and `s` alone puts it first; rows you use most show up near the top when the palette opens. File search ranks by how
 likely a file is the one you want: an exact name first, then files you opened lately (anywhere in Windows) or often

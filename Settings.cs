@@ -43,6 +43,8 @@ public sealed class AppSettings
     public bool WinKeyOpensPalette { get; set; }
     /// <summary>Palette rows pinned to the top, in order.</summary>
     public List<Favourite> Favourites { get; set; } = new();
+    /// <summary>Boost switched the power plan from this one; turning Boost off goes back to it.</summary>
+    public Guid? BoostPreviousPlan { get; set; }
 }
 
 /// <summary>A pinned palette row. Key matches the row; files and emoji also keep what's needed to show them again.</summary>

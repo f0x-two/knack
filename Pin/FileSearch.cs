@@ -27,6 +27,10 @@ internal static class FileSearch
 
     public sealed record Hit(string Path, bool Folder, DateTime Modified);
 
+    public static readonly Palette.Source Source = new(QueryOf,
+        q => q.Length == 0 ? "Recent files…" : $"Looking for files called \"{q}\"…",
+        (q, push, cancel) => push(Items(q, cancel)), PauseMs: 120);
+
     /// <summary>"f report" → "report"; "f " → "" (recent files); anything else → null (not a file search).</summary>
     public static string? QueryOf(string text)
     {
