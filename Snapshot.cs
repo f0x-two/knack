@@ -78,12 +78,12 @@ internal static class Snapshot
             .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
         lines.Insert(1, "(arranged, nothing typed): " + string.Join(" | ", Tools.Palette.Search(items, "").Take(9).Select(i => i.Name + (Tools.Favourites.IsPinned(i) ? " ★" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
-        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth" })
+        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart", "boost ", "space C:\\", "space ", "f ", "net ", "dupes ", "dupes #1", "tidy ", "tidy archives", "updates ", "startup ", "install vlc", "bluetooth", "empty recycle bin" })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();
             p.SetQuery(q);
-            if (q == "restart") p.ShowConfirmForTest();
+            if (q is "restart" or "empty recycle bin") p.ShowConfirmForTest();
             p.UpdateLayout();
             var safe = new string(q.Where(char.IsLetterOrDigit).ToArray());
             Save((FrameworkElement)p.Content, Path.Combine(folder, $"palette{(safe.Length > 0 ? "-" + safe : "")}.png"));

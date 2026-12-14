@@ -359,6 +359,8 @@ internal sealed class PaletteWindow : Window
     bool running, closing;
     /// <summary>The row waiting for a second Enter (restart, shut down…).</summary>
     string? confirming;
+    /// <summary>That row itself: while it's set, the list makes way for a screen that says what will happen.</summary>
+    Palette.Item? confirmItem;
 
     public PaletteWindow(IntPtr prev, List<Palette.Item> items)
     {
@@ -470,7 +472,7 @@ internal sealed class PaletteWindow : Window
     /// <summary>Snapshots only: show the selected row's "press Enter again" state without running anything.</summary>
     internal void ShowConfirmForTest()
     {
-        if (selected < shown.Count && shown[selected].Confirm != null) { confirming = Favourites.KeyOf(shown[selected]); Render(); }
+        if (selected < shown.Count && shown[selected].Confirm != null) { confirming = Favourites.KeyOf(shown[selected]); confirmItem = shown[selected]; Render(); }
     }
 
     int searchId;
@@ -491,6 +493,7 @@ internal sealed class PaletteWindow : Window
             selected = keepSelection ? Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1)) : 0;
         }
         confirming = null;
+        confirmItem = null;
         if (!keepSelection) scroller.ScrollToTop();
         Render();
         if (src == null) return;
@@ -530,7 +533,7 @@ internal sealed class PaletteWindow : Window
         }
         switch (e.Key)
         {
-            case Key.Escape: Close(); e.Handled = true; break;
+            case Key.Escape: if (confirmItem != null) CancelConfirm(); else Close(); e.Handled = true; break;
             case Key.Down: Move(+1); e.Handled = true; break;
             case Key.Up: Move(-1); e.Handled = true; break;
             case Key.Tab: Move(Keyboard.Modifiers == ModifierKeys.Shift ? -1 : +1); e.Handled = true; break;
@@ -556,9 +559,18 @@ internal sealed class PaletteWindow : Window
         Render();
     }
 
-    void Move(int d, bool wrap = true)
+    /// <summary>Back from the confirm screen to the list, on the same row.</summary>
+    void CancelConfirm()
     {
         confirming = null;
+        confirmItem = null;
+        Render(reveal: true);
+        box.Focus();
+    }
+
+    void Move(int d, bool wrap = true)
+    {
+        if (confirmItem != null) { CancelConfirm(); return; } // arrows leave the confirm screen first
         int n = Math.Min(shown.Count, MaxShown);
         if (n == 0) return;
         selected = wrap ? ((selected + d) % n + n) % n : Math.Clamp(selected + d, 0, n - 1);
@@ -569,7 +581,7 @@ internal sealed class PaletteWindow : Window
     void Highlight(int index)
     {
         if (selected == index) return;
-        if (confirming != null) { selected = index; Render(); return; } // the "press Enter again" text goes back to the hint
+        if (confirmItem != null) return; // the list is hidden behind the confirm screen
         selected = index;
         var accentSoft = (Brush)Application.Current.FindResource("AccentSoft");
         for (int i = 0; i < rowViews.Count; i++) rowViews[i].Background = i == selected ? accentSoft : Brushes.Transparent;
@@ -577,6 +589,7 @@ internal sealed class PaletteWindow : Window
 
     void RunSelected(bool alt = false)
     {
+        if (confirmItem != null) { Run(confirmItem); return; } // the row on the confirm screen, even if the list refreshed behind it
         if (selected >= shown.Count) return;
         var item = shown[selected];
         Run(alt && item.Alt != null ? item with { Run = item.Alt } : item);
@@ -586,7 +599,8 @@ internal sealed class PaletteWindow : Window
     {
         if (item.Confirm != null && confirming != Favourites.KeyOf(item))
         {
-            confirming = Favourites.KeyOf(item); // first Enter: ask
+            confirming = Favourites.KeyOf(item); // first Enter: ask on a screen of its own
+            confirmItem = item;
             Render();
             return;
         }
@@ -619,6 +633,8 @@ internal sealed class PaletteWindow : Window
         var accent = (Brush)Application.Current.FindResource("Accent");
         var muted = (Brush)Application.Current.FindResource("Muted");
         bool anyPinned = SettingsStore.Current.Favourites.Count > 0;
+        if (confirmItem != null) { RenderConfirm(confirmItem); return; }
+        scroller.Visibility = Visibility.Visible;
         footer.Text = "Ctrl+P pins the selected row to the top" + (anyPinned && box.Text.Trim().Length == 0 ? " · Ctrl+↑↓ moves a pinned row" : "") +
                       " · right-click works too";
         for (int i = 0; i < shown.Count && i < MaxShown; i++)
@@ -660,5 +676,57 @@ internal sealed class PaletteWindow : Window
             var target = rowViews[selected];
             Dispatcher.BeginInvoke(() => target.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
+    }
+
+    /// <summary>"Restart now" from "Press Enter again to restart now": the action in words, for the confirm screen.</summary>
+    internal static string ConfirmAction(string confirm)
+    {
+        const string lead = "Press Enter again to ";
+        var t = confirm.StartsWith(lead, StringComparison.OrdinalIgnoreCase) ? confirm[lead.Length..] : confirm;
+        t = t.Trim().TrimEnd('.');
+        return t.Length == 0 ? t : char.ToUpper(t[0]) + t[1..] + ".";
+    }
+
+    /// <summary>The second-Enter screen: says plainly what was picked and what Enter will do, with Esc to go back.</summary>
+    void RenderConfirm(Palette.Item item)
+    {
+        empty.Visibility = Visibility.Collapsed;
+        var accent = (Brush)Application.Current.FindResource("Accent");
+        var muted = (Brush)Application.Current.FindResource("Muted");
+        var fg = (Brush)Application.Current.FindResource("Fg");
+        Border KeyButton(string text, string label, Brush color, Action click)
+        {
+            var b = new Border
+            {
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand,
+                Background = (Brush)Application.Current.FindResource("Glass"), BorderBrush = color, BorderThickness = new Thickness(1),
+                Child = new TextBlock { Inlines = { new System.Windows.Documents.Run(text) { FontWeight = FontWeights.SemiBold, Foreground = color },
+                                                    new System.Windows.Documents.Run("  " + label) { Foreground = fg } }, FontSize = 13 },
+            };
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+            return b;
+        }
+        var panel = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
+        panel.Children.Add(new TextBlock { Text = "Press Enter to confirm…", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = accent });
+        panel.Children.Add(new TextBlock { Text = "You picked", FontSize = 12, Foreground = muted, Margin = new Thickness(0, 14, 0, 2) });
+        panel.Children.Add(new TextBlock { Text = item.Name, FontSize = 15, Foreground = fg, TextWrapping = TextWrapping.Wrap });
+        if (item.Hint.Length > 0)
+            panel.Children.Add(new TextBlock { Text = item.Hint.Replace(" · Enter twice", ""), FontSize = 12, Foreground = muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = "Enter will", FontSize = 12, Foreground = muted, Margin = new Thickness(0, 14, 0, 2) });
+        panel.Children.Add(new TextBlock { Text = ConfirmAction(item.Confirm ?? ""), FontSize = 15, Foreground = fg, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0),
+            Children = { KeyButton("Enter", "Do it", accent, () => Run(item)), KeyButton("Esc", "Go back", muted, CancelConfirm) },
+        });
+        rows.Children.Clear();
+        rowViews.Clear();
+        rows.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(10), BorderBrush = accent, BorderThickness = new Thickness(1),
+            Background = (Brush)Application.Current.FindResource("AccentSoft"), Child = panel,
+        });
+        scroller.ScrollToTop();
+        footer.Text = "Enter confirms · Esc or ↑↓ goes back to the list";
     }
 }
