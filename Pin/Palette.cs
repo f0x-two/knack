@@ -78,8 +78,14 @@ internal sealed class Palette : IDisposable
     /// Chrome's windows before the "open Chrome" app entry).</param>
     /// <param name="Fill">Instead of running: put this text in the search box (e.g. "yt " to start a YouTube search).</param>
     /// <param name="Alt">What Ctrl+Enter does instead (files: show in folder; emoji: copy only).</param>
+    /// <param name="Id">A steady name for favourites when the row's text changes (e.g. "Turn Spotlight on/off").
+    /// <see cref="NoPin"/> marks rows that can't be pinned (placeholders).</param>
+    /// <param name="Saved">For files and emoji: how to save the row as a favourite.</param>
+    /// <param name="Confirm">Needs Enter twice: the row shows this text after the first.</param>
     public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null,
-        Action? Alt = null);
+        Action? Alt = null, string Id = "", Favourite? Saved = null, string? Confirm = null);
+
+    public const string NoPin = "-";
 
     const int MaxShownRows = 9;
 
@@ -90,7 +96,8 @@ internal sealed class Palette : IDisposable
     {
         if (FileSearch.QueryOf(query) is { } fq)
             return filesNow ? FileSearch.Items(fq)
-                : new() { new(fq.Length == 0 ? "Recent files…" : $"Looking for files called \"{fq}\"…", "", "", () => { }, Fill: query) };
+                : new() { new(fq.Length == 0 ? "Recent files…" : $"Looking for files called \"{fq}\"…", "", "", () => { }, Fill: query, Id: NoPin) };
+        if (query.Trim().Length == 0) return Favourites.Arrange(all);
         if (Emoji.QueryOf(query) is { } eq) return Emoji.Items(eq.Query, eq.SymbolsOnly);
         if (PhoneQr.QueryOf(query) is { } qq)
         {
@@ -137,7 +144,7 @@ internal sealed class Palette : IDisposable
         var spot = App.Spot;
         if (spot != null)
             list.Add(new(spot.On ? "Turn Spotlight off" : "Turn Spotlight on", "Dim everything but the active window", K("spotlight"),
-                () => { if (spot.On) spot.TurnOff(); else spot.TurnOn(prev); }));
+                () => { if (spot.On) spot.TurnOff(); else spot.TurnOn(prev); }, Id: "spotlight"));
 
         if (hasWindow)
         {
@@ -154,10 +161,10 @@ internal sealed class Palette : IDisposable
             list.Add(new("Move this window to the next zone", title, K("next"), () => ZoneEngine.Cycle(prev, +1)));
             list.Add(new("Move this window to the previous zone", title, K("prev"), () => ZoneEngine.Cycle(prev, -1)));
             if (App.Pin is { } pin && SettingsStore.Current.PinEnabled)
-                list.Add(new(pin.IsPinned(prev) ? "Unpin this window" : "Pin this window on top", title, K("pin"), () => pin.Toggle(prev)));
+                list.Add(new(pin.IsPinned(prev) ? "Unpin this window" : "Pin this window on top", title, K("pin"), () => pin.Toggle(prev), Id: "pin"));
             if (App.Mini is { } mini && MiniViews.CanShow(prev))
                 list.Add(new(mini.IsShowing(prev) ? "Close this window's mini-view" : "Mini-view this window", title, K("miniview"), () => mini.Toggle(prev),
-                    "live mini view preview picture in picture pip float floating thumbnail watch small copy"));
+                    "live mini view preview picture in picture pip float floating thumbnail watch small copy", Id: "miniview"));
         }
         if (App.Mini is { Count: > 0 } minis)
             list.Add(new("Close all mini-views", $"{minis.Count} open", "", minis.CloseAll, "live mini view picture in picture pip"));
@@ -181,7 +188,7 @@ internal sealed class Palette : IDisposable
         {
             SettingsStore.Current.SnappingPaused = !paused;
             SettingsStore.Save();
-        }));
+        }, Id: "pausezones"));
 
         foreach (var (page, name) in new[] { ("zones", "Window zones"), ("homes", "App homes"), ("pin", "Pin & fade"),
                      ("spotlight", "Spotlight"), ("scenes", "Scenes"), ("bookmarks", "Bookmarks"), ("settings", "Settings") })
@@ -194,6 +201,7 @@ internal sealed class Palette : IDisposable
         if (SettingsStore.Current.WinKeyOpensPalette)
             list.Add(new("Open the Start menu", "The Windows key opens this palette now · Ctrl+Esc opens Start too", "", Tools.WinKey.OpenStart,
                 "start menu windows key pinned all apps power shut down restart"));
+        list.AddRange(Power.Items());
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
         list.Add(new("Choose which folders file search covers", "Opens Windows' Indexing Options", "", FileSearch.OpenIndexingOptions,
             "file search index indexing drives folders add locations"));
@@ -204,6 +212,7 @@ internal sealed class Palette : IDisposable
         // Bookmarks after the actions (so they don't crowd the empty palette) but before windows and apps, so "jelly"
         // finds the user's Jellyfin bookmark before a Jellyfin app or window.
         list.AddRange(Bookmarks.Items());
+        list.AddRange(Favourites.Extras()); // pinned files and emoji, so typing finds them
         list.AddRange(WebSearch.HelpItems());
 
         if (SettingsStore.Demo) return list; // public screenshots: keep this PC's windows and apps out
@@ -233,6 +242,7 @@ internal sealed class Palette : IDisposable
             .OrderBy(x => x.name.StartsWith(words[0]) ? 0
                         : x.name.Split(' ').Any(t => t.TrimStart('"').StartsWith(words[0])) ? 1
                         : words.All(w => x.name.Contains(w) || Initials(x.name).Contains(w)) ? 2 : 3) // 3: only the hint matched
+            .ThenBy(x => Favourites.IsPinned(x.it) ? 0 : 1) // pinned rows first among equally good matches
             .ThenBy(x => x.i)
             .Select(x => x.it).ToList();
     }
@@ -259,13 +269,16 @@ internal sealed class PaletteWindow : Window
     readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(16, 13, 16, 13), Tag = "Search actions, windows, apps or the web…" };
     readonly StackPanel rows = new();
     readonly TextBlock empty = new() { Text = "Nothing matches.", Margin = new Thickness(14, 10, 14, 6), Visibility = Visibility.Collapsed };
+    readonly TextBlock footer = new() { FontSize = 11, Margin = new Thickness(14, 8, 14, 2) };
     bool running, closing;
+    /// <summary>The row waiting for a second Enter (restart, shut down…).</summary>
+    string? confirming;
 
     public PaletteWindow(IntPtr prev, List<Palette.Item> items)
     {
         this.prev = prev;
         all = items;
-        shown = items;
+        shown = Palette.Search(items, "");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -278,12 +291,13 @@ internal sealed class PaletteWindow : Window
         Left = -32000; Top = -32000;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         empty.Foreground = (Brush)Application.Current.FindResource("Muted");
+        footer.Foreground = (Brush)Application.Current.FindResource("Muted");
         Content = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
-            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
+            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty, footer } } } },
         };
 
         box.TextChanged += (_, _) => Requery();
@@ -331,6 +345,12 @@ internal sealed class PaletteWindow : Window
         if (FileSearch.QueryOf(q) != null) { shown = Palette.Search(all, q, filesNow: true); selected = 0; Render(); }
     }
 
+    /// <summary>Snapshots only: show the selected row's "press Enter again" state without running anything.</summary>
+    internal void ShowConfirmForTest()
+    {
+        if (selected < shown.Count && shown[selected].Confirm != null) { confirming = Favourites.KeyOf(shown[selected]); Render(); }
+    }
+
     int searchId;
 
     /// <summary>Match what's typed. File searches go to Windows Search in the background and fill in a moment later.</summary>
@@ -339,6 +359,7 @@ internal sealed class PaletteWindow : Window
         var text = box.Text;
         shown = Palette.Search(all, text);
         selected = 0;
+        confirming = null;
         Render();
         int id = ++searchId;
         if (FileSearch.QueryOf(text) is not { } fq) return;
@@ -360,6 +381,15 @@ internal sealed class PaletteWindow : Window
 
     void OnKey(object sender, KeyEventArgs e)
     {
+        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (ctrl && e.Key == Key.P) { TogglePin(); e.Handled = true; return; }
+        if (ctrl && e.Key is Key.Up or Key.Down && box.Text.Trim().Length == 0 && selected < shown.Count && Favourites.IsPinned(shown[selected]))
+        {
+            var item = shown[selected];
+            if (Favourites.Move(item, e.Key == Key.Up ? -1 : +1)) { shown = Palette.Search(all, ""); selected = shown.IndexOf(item); Render(); }
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case Key.Escape: Close(); e.Handled = true; break;
@@ -370,8 +400,25 @@ internal sealed class PaletteWindow : Window
         }
     }
 
+    /// <summary>Ctrl+P or right-click: pin the row to the top of the palette, or unpin it.</summary>
+    void TogglePin(int index = -1)
+    {
+        if (index < 0) index = selected;
+        if (index >= shown.Count) return;
+        var item = shown[index];
+        if (!Favourites.CanPin(item)) return;
+        Favourites.Toggle(item);
+        if (box.Text.Trim().Length == 0)
+        {
+            shown = Palette.Search(all, "");
+            selected = Math.Max(0, shown.IndexOf(item));
+        }
+        Render();
+    }
+
     void Move(int d)
     {
+        confirming = null;
         int n = Math.Min(shown.Count, MaxShown);
         if (n == 0) return;
         selected = ((selected + d) % n + n) % n;
@@ -388,6 +435,12 @@ internal sealed class PaletteWindow : Window
     void Run(Palette.Item item)
     {
         if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
+        if (item.Confirm != null && confirming != Favourites.KeyOf(item))
+        {
+            confirming = Favourites.KeyOf(item); // first Enter: ask
+            Render();
+            return;
+        }
         running = true;
         Close();
         // Switching windows: go straight there while Knack still may set the foreground window.
@@ -404,30 +457,40 @@ internal sealed class PaletteWindow : Window
         rows.Children.Clear();
         empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var accentSoft = (Brush)Application.Current.FindResource("AccentSoft");
+        var accent = (Brush)Application.Current.FindResource("Accent");
         var muted = (Brush)Application.Current.FindResource("Muted");
+        bool anyPinned = SettingsStore.Current.Favourites.Count > 0;
+        footer.Text = "Ctrl+P pins the selected row to the top" + (anyPinned && box.Text.Trim().Length == 0 ? " · Ctrl+↑↓ moves a pinned row" : "") +
+                      " · right-click works too";
         for (int i = 0; i < shown.Count && i < MaxShown; i++)
         {
             var item = shown[i];
             var keys = new TextBlock { Text = item.Keys, Foreground = muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(keys, Dock.Right);
+            var star = new TextBlock { Text = "★", Foreground = accent, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
+                                       Visibility = Favourites.IsPinned(item) ? Visibility.Visible : Visibility.Collapsed, ToolTip = "Pinned · Ctrl+P unpins" };
+            DockPanel.SetDock(star, Dock.Right);
+            bool asking = confirming != null && confirming == Favourites.KeyOf(item);
+            var hint = asking ? item.Confirm! : item.Hint;
             var text = new StackPanel
             {
                 Children =
                 {
                     new TextBlock { Text = item.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis },
-                    new TextBlock { Text = item.Hint, FontSize = 12, Foreground = muted, TextTrimming = TextTrimming.CharacterEllipsis,
-                                    Visibility = item.Hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible },
+                    new TextBlock { Text = hint, FontSize = 12, Foreground = asking ? accent : muted, TextTrimming = TextTrimming.CharacterEllipsis,
+                                    Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible },
                 },
             };
             var row = new Border
             {
                 CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Cursor = Cursors.Hand,
                 Background = i == selected ? accentSoft : Brushes.Transparent,
-                Child = new DockPanel { Children = { keys, text } },
+                Child = new DockPanel { Children = { keys, star, text } },
             };
             int index = i;
             row.MouseEnter += (_, _) => { if (selected != index) { selected = index; Render(); } };
             row.MouseLeftButtonUp += (_, _) => Run(item);
+            row.MouseRightButtonUp += (_, e) => { e.Handled = true; TogglePin(index); };
             rows.Children.Add(row);
         }
     }

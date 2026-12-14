@@ -38,8 +38,17 @@ internal static class FileSearch
         if (list.Count == 0)
             list.Add(new Palette.Item(query.Length == 0 ? "No recent files" : $"No files called \"{query}\"",
                 query.Length == 0 ? "Files you open show up here" : "File search covers the folders Windows indexes · see \"Choose which folders file search covers\"",
-                "", () => { }));
+                "", () => { }, Id: Palette.NoPin));
         return list;
+    }
+
+    /// <summary>A row for one file or folder (used for pinned files).</summary>
+    public static Palette.Item ItemForPath(string path)
+    {
+        bool folder = Directory.Exists(path);
+        DateTime mod = DateTime.MinValue;
+        try { mod = folder ? Directory.GetLastWriteTime(path) : File.GetLastWriteTime(path); } catch { }
+        return ItemFor(new Hit(path, folder, mod));
     }
 
     static Palette.Item ItemFor(Hit h)
@@ -48,7 +57,8 @@ internal static class FileSearch
         if (name.Length == 0) name = h.Path;
         var dir = Path.GetDirectoryName(h.Path.TrimEnd('\\')) ?? "";
         var hint = (h.Folder ? "Folder · " : "") + Shorten(dir) + (h.Modified > DateTime.MinValue ? " · " + Ago(h.Modified) : "");
-        return new Palette.Item(name, hint, "", () => Open(h.Path), "", Alt: () => ShowInFolder(h.Path));
+        return new Palette.Item(name, hint, "", () => Open(h.Path), "file " + h.Path, Alt: () => ShowInFolder(h.Path),
+            Saved: new Favourite { Key = "file:" + h.Path.ToLowerInvariant(), Name = name, Kind = "file", Value = h.Path });
     }
 
     static string Shorten(string dir)

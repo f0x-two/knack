@@ -345,13 +345,18 @@ internal static class Emoji
         {
             var entry = e;
             var label = string.Join(' ', entry.Words.Split(' ').Take(entry.Symbol ? 3 : 2));
-            return new Palette.Item($"{entry.Text}   {label}", i == 0 ? "Enter pastes it where you were typing · Ctrl+Enter only copies it" : "", "",
-                () => Paste(entry.Text), Alt: () => Copy(entry.Text));
+            return ItemFor(entry.Text, label, i == 0);
         }).ToList();
         if (list.Count == 0)
-            list.Add(new Palette.Item($"No {(symbolsOnly ? "symbol" : "emoji")} called \"{query}\"", "Try another word: fire, heart, degree, arrow, shrug…", "", () => { }));
+            list.Add(new Palette.Item($"No {(symbolsOnly ? "symbol" : "emoji")} called \"{query}\"", "Try another word: fire, heart, degree, arrow, shrug…", "", () => { }, Id: Palette.NoPin));
         return list;
     }
+
+    /// <summary>A row that pastes this emoji or symbol (also used for pinned ones).</summary>
+    public static Palette.Item ItemFor(string text, string label, bool withHint = true) =>
+        new($"{text}   {label}", withHint ? "Enter pastes it where you were typing · Ctrl+Enter only copies it" : "", "",
+            () => Paste(text), "emoji symbol " + label, Alt: () => Copy(text),
+            Saved: new Favourite { Key = "emoji:" + text, Name = label, Kind = "emoji", Value = text });
 
     public static bool Copy(string text)
     {

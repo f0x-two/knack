@@ -41,6 +41,18 @@ public sealed class AppSettings
     public List<Bookmark> Bookmarks { get; set; } = new();
     /// <summary>Tapping the Windows key on its own opens the palette instead of Start.</summary>
     public bool WinKeyOpensPalette { get; set; }
+    /// <summary>Palette rows pinned to the top, in order.</summary>
+    public List<Favourite> Favourites { get; set; } = new();
+}
+
+/// <summary>A pinned palette row. Key matches the row; files and emoji also keep what's needed to show them again.</summary>
+public sealed class Favourite
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>"" for rows that are always in the palette; "file" (Value = path) or "emoji" (Value = the text).</summary>
+    public string Kind { get; set; } = "";
+    public string Value { get; set; } = "";
 }
 
 /// <summary>A palette bookmark. Target is a web address, a folder or a file.</summary>

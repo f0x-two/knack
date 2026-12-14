@@ -78,6 +78,13 @@ search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
 File Explorer or the file's usual app.
 
+**Pinned favourites (v0.19):** press Ctrl+P (or right-click) on any row to pin it: an app, a bookmark, a scene, an
+action, even a file or an emoji from a search. Pinned rows come first, with a ★, when the palette opens. Ctrl+↑/↓
+moves a pinned row; Ctrl+P again unpins it.
+
+**Power commands (v0.19):** `lock`, `sleep`, `screens off`, `sign out`, `restart`, `shut down` and `empty the Recycle
+Bin`. Sign out, restart, shut down and emptying the bin ask first: press Enter twice.
+
 **Windows key (v0.18):** turn on *Settings → Palette search → The Windows key opens the palette* and a tap of the
 Windows key on its own opens the palette instead of Start. Win + another key (Win+E, Win+L, Win+Shift+S…) works as
 usual, Ctrl+Esc still opens Start, and so does the palette's "Open the Start menu" row.

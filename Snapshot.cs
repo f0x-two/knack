@@ -26,6 +26,15 @@ internal static class Snapshot
                 new Bookmark { Name = "Hosts file", Target = @"C:\Windows\System32\drivers\etc\hosts" },
                 new Bookmark { Name = "Knack on GitHub", Target = "https://github.com/f0x-two/knack" },
             });
+        if (SettingsStore.Demo) // sample favourites: an action, a bookmark, a web search, an emoji and a power command
+            SettingsStore.Current.Favourites.AddRange(new[]
+            {
+                new Favourite { Key = "Jellyfin", Name = "Jellyfin" },
+                new Favourite { Key = "spotlight", Name = "Turn Spotlight on" },
+                new Favourite { Key = "Search YouTube", Name = "Search YouTube" },
+                new Favourite { Key = "emoji:🔥", Name = "fire", Kind = "emoji", Value = "🔥" },
+                new Favourite { Key = "power:lock", Name = "Lock the PC" },
+            });
 
         var w = new MainWindow { Left = -20000, Top = -20000, ShowActivated = false };
         w.Show();
@@ -57,7 +66,7 @@ internal static class Snapshot
         var items = Tools.Palette.Actions(self);
         var lines = new List<string> { "(nothing typed): " + string.Join(" | ", items.ConvertAll(i => i.Name)) };
         foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book",
-                     "f budget", "f ", "f zzz", ":fire", ":heart", ":", "sym deg", "sym arrow", "sym shrug", "qr", "qr hello there", "kill", "frozen", "emoji", "recent", "phone", "find file", "index" })
+                     "f budget", "f ", "f zzz", ":fire", ":heart", ":", "sym deg", "sym arrow", "sym shrug", "qr", "qr hello there", "kill", "frozen", "emoji", "recent", "phone", "find file", "index", "lock", "restart", "shut", "sleep", "screen", "bin", "fire", "spot" })
             lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q, filesNow: true).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
         // How bookmark targets are read: address with/without scheme, LAN address, quoted path, env var, junk.
@@ -65,11 +74,14 @@ internal static class Snapshot
             new[] { "jellyfin.local:8096", "192.168.1.20:8096", "localhost:3000", "https://example.com/a?b=c", "example.com",
                     "\"C:\\Windows\"", "%WINDIR%\\notepad.exe", @"C:\nope\missing", "just words", "steam://open/games" }
             .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
-        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr" })
+        lines.Insert(1, "(arranged, nothing typed): " + string.Join(" | ", Tools.Palette.Search(items, "").Take(9).Select(i => i.Name + (Tools.Favourites.IsPinned(i) ? " ★" : ""))));
+        File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
+        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr", "restart" })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();
             p.SetQuery(q);
+            if (q == "restart") p.ShowConfirmForTest();
             p.UpdateLayout();
             var safe = new string(q.Where(char.IsLetterOrDigit).ToArray());
             Save((FrameworkElement)p.Content, Path.Combine(folder, $"palette{(safe.Length > 0 ? "-" + safe : "")}.png"));
