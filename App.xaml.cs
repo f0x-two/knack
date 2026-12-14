@@ -93,7 +93,8 @@ public partial class App : Application
             Tools.ForceQuit.RunTest(e.Args[tfq + 1]);
             return;
         }
-        if (e.Args.Any(a => a.Equals("--test-target", StringComparison.OrdinalIgnoreCase))) { Tools.ForceQuit.ShowTestTarget(); return; }
+        int ttarget = Array.FindIndex(e.Args, a => a.Equals("--test-target", StringComparison.OrdinalIgnoreCase));
+        if (ttarget >= 0) { Tools.ForceQuit.ShowTestTarget(ttarget + 1 < e.Args.Length ? e.Args[ttarget + 1] : ""); return; }
         // Tests only: real file searches and recent files on this PC, written to a file (opens nothing).
         int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
         if (tfiles >= 0 && tfiles + 1 < e.Args.Length)

@@ -17,13 +17,21 @@ namespace Knack.Tools;
 /// <summary>
 /// Force quit: the shortcut (Ctrl+Win+Alt+Q by default) turns the mouse into a crosshair over every screen. The
 /// window under it gets an orange outline and its app's name; click it and that app is closed at once, the way Task
-/// Manager's "End task" does. Esc or a right-click cancels. Windows itself and Knack can't be picked.
+/// Manager's "End task" does. It stays on afterwards so several can be closed in a row; Esc (held by Knack as a
+/// hotkey while picking, so it always works), a right-click or the shortcut again ends it. Windows itself and Knack
+/// can't be picked.
 /// </summary>
 internal static class ForceQuit
 {
     public sealed record Target(IntPtr Hwnd, Native.RECT Frame, int Pid, string App, string? Refusal);
 
     static List<ForceQuitOverlay>? overlays;
+    static HwndSource? escKey;
+    const int IdEsc = 1;
+
+    /// <summary>How many apps this session has closed, and the last result (shown in the label).</summary>
+    public static int Closed { get; private set; }
+    public static string? LastResult { get; private set; }
 
     public static bool Active => overlays != null;
 
@@ -38,8 +46,18 @@ internal static class ForceQuit
     public static void Start()
     {
         if (overlays != null) { Stop(); return; } // the shortcut again cancels
+        Closed = 0;
+        LastResult = null;
         overlays = Screens.All().Select(s => new ForceQuitOverlay(s)).ToList();
         foreach (var o in overlays) o.ShowOnScreen();
+        // Esc ends it even if the overlay has lost the keyboard (e.g. after the closed app took focus with it).
+        escKey = new HwndSource(new HwndSourceParameters("KnackForceQuitEsc") { Width = 0, Height = 0, WindowStyle = 0, ParentWindow = new IntPtr(-3) });
+        escKey.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
+        {
+            if (msg == Native.WM_HOTKEY && w.ToInt32() == IdEsc) { handled = true; Stop(); }
+            return IntPtr.Zero;
+        });
+        Native.RegisterHotKey(escKey.Handle, IdEsc, Native.MOD_NOREPEAT, 0x1B /* VK_ESCAPE */);
         Native.GetCursorPos(out var p);
         (overlays.FirstOrDefault(o => o.Screen.Bounds.Contains(p)) ?? overlays[0]).TakeFocus();
         Update();
@@ -49,8 +67,15 @@ internal static class ForceQuit
     {
         var list = overlays;
         overlays = null;
+        if (escKey != null)
+        {
+            Native.UnregisterHotKey(escKey.Handle, IdEsc);
+            escKey.Dispose();
+            escKey = null;
+        }
         if (list == null) return;
         foreach (var o in list) o.Close();
+        if (Closed > 1) (Application.Current as App)?.Notify($"Force quit closed {Closed} apps", "");
     }
 
     /// <summary>Move the outline and the label to whatever is under the mouse now.</summary>
@@ -64,13 +89,22 @@ internal static class ForceQuit
 
     public static void Click()
     {
-        if (overlays == null) return;
         Native.GetCursorPos(out var p);
+        Click(p);
+    }
+
+    public static void Click(Native.POINT p)
+    {
+        if (overlays == null) return;
         var t = TargetAt(p);
         if (t == null || t.Refusal != null) return; // nothing to close here: keep going so they can pick another
-        Stop();
         var error = Kill(t);
-        (Application.Current as App)?.Notify(error == null ? $"Closed {t.App}" : $"Couldn't close {t.App}", error ?? "Force quit");
+        if (error == null) Closed++;
+        LastResult = error == null ? $"Closed {t.App}" : $"Couldn't close {t.App}: {error}";
+        // Stay on for the next one; take the keyboard back in case the closed app's window had it.
+        Native.GetCursorPos(out var now);
+        (overlays?.FirstOrDefault(o => o.Screen.Bounds.Contains(now)) ?? overlays?.FirstOrDefault())?.TakeFocus();
+        Update();
     }
 
     /// <summary>The top-most real window under a screen point (skipping Knack's overlays and click-through layers).</summary>
@@ -153,7 +187,7 @@ internal static class ForceQuit
         {
             using var p = Process.GetProcessById(t.Pid);
             p.Kill();
-            p.WaitForExit(3000);
+            p.WaitForExit(1000);
             return null;
         }
         catch (ArgumentException) { return null; } // already gone
@@ -176,12 +210,7 @@ internal static class ForceQuit
         try
         {
             child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--test-target") { UseShellExecute = false })!;
-            IntPtr hwnd = IntPtr.Zero;
-            for (int i = 0; i < 100 && hwnd == IntPtr.Zero; i++)
-            {
-                System.Threading.Thread.Sleep(100);
-                hwnd = Native.FindWindow(null, "Knack force-quit test target");
-            }
+            var hwnd = WaitForTarget("Knack force-quit test target");
             System.Threading.Thread.Sleep(300);
             lines.Add($"target window: {hwnd} pid {child.Id}");
             var f = Native.FrameOf(hwnd);
@@ -198,6 +227,27 @@ internal static class ForceQuit
             lines.Add($"desktop: refusal '{Describe(desk).Refusal}'");
             var bar = Native.FindWindow("Shell_TrayWnd", null);
             lines.Add($"taskbar: refusal '{Describe(bar).Refusal}'");
+
+            // Several in a row: picking stays on after each kill until Esc.
+            var a = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--test-target 1") { UseShellExecute = false })!;
+            var b = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--test-target 2") { UseShellExecute = false })!;
+            var ha = WaitForTarget("Knack force-quit test target 1");
+            var hb = WaitForTarget("Knack force-quit test target 2");
+            System.Threading.Thread.Sleep(300);
+            Native.POINT Mid(IntPtr h) { var r = Native.FrameOf(h); return new Native.POINT { X = r.Left + r.Width / 2, Y = r.Top + r.Height / 2 }; }
+            var pa = Mid(ha); var pb = Mid(hb);
+            Start();
+            Click(pa);
+            lines.Add($"multi: after 1st click active={Active} closed={Closed} exited={a.WaitForExit(2000)} label='{LastResult}'");
+            Click(pb);
+            lines.Add($"multi: after 2nd click active={Active} closed={Closed} exited={b.WaitForExit(2000)}");
+            bool escHeld = !Native.RegisterHotKey(IntPtr.Zero, 0x7777, Native.MOD_NOREPEAT, 0x1B);
+            if (!escHeld) Native.UnregisterHotKey(IntPtr.Zero, 0x7777);
+            lines.Add($"multi: Esc held by Knack while picking={escHeld}");
+            Stop();
+            bool escFree = Native.RegisterHotKey(IntPtr.Zero, 0x7777, Native.MOD_NOREPEAT, 0x1B);
+            if (escFree) Native.UnregisterHotKey(IntPtr.Zero, 0x7777);
+            lines.Add($"multi: after Esc/Stop active={Active}, Esc given back={escFree}");
         }
         catch (Exception ex) { lines.Add("error: " + ex); }
         finally
@@ -208,12 +258,24 @@ internal static class ForceQuit
         Application.Current.Shutdown();
     }
 
-    /// <summary>`Knack.exe --test-target`: a plain window for the force-quit test to close.</summary>
-    public static void ShowTestTarget()
+    static IntPtr WaitForTarget(string title)
     {
+        IntPtr h = IntPtr.Zero;
+        for (int i = 0; i < 100 && h == IntPtr.Zero; i++)
+        {
+            System.Threading.Thread.Sleep(100);
+            h = Native.FindWindow(null, title);
+        }
+        return h;
+    }
+
+    /// <summary>`Knack.exe --test-target [n]`: a plain window for the force-quit test to close.</summary>
+    public static void ShowTestTarget(string n = "")
+    {
+        int i = int.TryParse(n, out var k) ? k : 0;
         var w = new Window
         {
-            Title = "Knack force-quit test target", Width = 360, Height = 220, Left = 80, Top = 80, Topmost = true,
+            Title = "Knack force-quit test target" + (n.Length > 0 ? " " + n : ""), Width = 360, Height = 220, Left = 80 + i * 400, Top = 80, Topmost = true,
             ShowActivated = false, ShowInTaskbar = false, Background = new SolidColorBrush(Color.FromRgb(0x20, 0x40, 0x90)),
             Content = new TextBlock { Text = "Test target", FontSize = 32, Foreground = Brushes.White,
                                       HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
@@ -295,7 +357,8 @@ internal sealed class ForceQuitOverlay : Window
     {
         t.Text = refusal == null ? $"Click to force quit {app}" : refusal;
         t.Foreground = refusal == null ? Brushes.White : (Brush)Application.Current.FindResource("Muted");
-        n.Text = refusal == null ? "Unsaved work in it is lost · Esc or right-click cancels" : "Pick another window · Esc or right-click cancels";
+        var done = ForceQuit.LastResult != null ? ForceQuit.LastResult + " · " : "";
+        n.Text = done + (refusal == null ? "Unsaved work in it is lost · Esc when you're done" : "Pick another window · Esc when you're done");
     }
 
     public void ShowOnScreen()

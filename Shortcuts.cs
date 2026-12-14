@@ -50,7 +50,7 @@ public static class Shortcuts
         list.Add(new("pin", "Pin or unpin the active window", "Pin & fade", new(All3, 'P')));
         list.Add(new("fade", "Hold these and scroll over a window to fade it", "Pin & fade", new(All3, 0), ModsOnly: true));
         list.Add(new("miniview", "Live mini-view of the active window (again to close it)", "Mini-view", new(All3, 'V')));
-        list.Add(new("forcequit", "Force quit: click a frozen window to close its app (Esc cancels)", "Force quit", new(All3, 'Q')));
+        list.Add(new("forcequit", "Force quit: click frozen windows to close their apps (Esc when done)", "Force quit", new(All3, 'Q')));
         list.Add(new("palette", "Open the quick palette (search actions, windows, apps and the web)", "Quick palette", new(All3, 0x20)));
         list.Add(new("media", "Show the media controls (what's playing, skip, volume)", "Media", new(All3, 'M')));
         list.Add(new("spotlight", "Spotlight: dim everything but the active window", "Spotlight", new(All3, 'S')));

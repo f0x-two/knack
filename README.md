@@ -92,7 +92,8 @@ your phone's camera at it to open the link. `qr some text` sends that text inste
 ### Force quit (v0.17)
 
 `Ctrl + Win + Alt + Q` turns the mouse into a crosshair. The window under it gets an orange outline and its app's
-name; click it and that app closes at once, like Task Manager's End task. Esc or a right-click cancels. Windows' own
+name; click it and that app closes at once, like Task Manager's End task. It stays on so you can pick off several
+in a row; Esc (or a right-click, or the shortcut again) ends it. Windows' own
 parts (the desktop, taskbar, File Explorer) and Knack can't be picked. Also in the palette: "Force quit an app".
 
 ### Media mini-player (v0.9)
