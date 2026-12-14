@@ -200,13 +200,19 @@ internal sealed class ZoneOverlay : Window
         hotGlow.Opacity = hotAlpha;
     }
 
+    /// <summary>
+    /// Size the window to the screen's work area. Only shows it while the overlay is meant to be on screen: the
+    /// warm-up at start also lands here, and showing the window then left an invisible, click-swallowing window over
+    /// the whole screen (WS_EX_TRANSPARENT alone doesn't pass clicks through a non-layered window).
+    /// </summary>
     void Place()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
         var w = Screen.Work;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, w.Left, w.Top, w.Width, w.Height,
-            Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOOWNERZORDER);
+        uint flags = Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER;
+        if (Showing) flags |= Native.SWP_SHOWWINDOW;
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, w.Left, w.Top, w.Width, w.Height, flags);
     }
 }
 
