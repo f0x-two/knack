@@ -75,7 +75,7 @@ internal static class ForceQuit
         }
         if (list == null) return;
         foreach (var o in list) o.Close();
-        if (Closed > 1) (Application.Current as App)?.Notify($"Force quit closed {Closed} apps", "");
+        if (Closed > 1) (Application.Current as App)?.Notify($"Force quit closed {Closed} apps", "Esc ended force quit.");
     }
 
     /// <summary>Move the outline and the label to whatever is under the mouse now.</summary>
