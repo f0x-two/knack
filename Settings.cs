@@ -30,6 +30,8 @@ public sealed class AppSettings
     public List<Scene> Scenes { get; set; } = new();
     /// <summary>App names (exe without .exe) a scene never closes, even with "close other apps" on.</summary>
     public List<string> KeepOpen { get; set; } = new() { "WindowsTerminal" };
+    /// <summary>How dark Spotlight makes everything but the active window, in percent.</summary>
+    public int SpotlightDim { get; set; } = 60;
 }
 
 /// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>

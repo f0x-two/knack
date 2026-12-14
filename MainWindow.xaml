@@ -25,6 +25,7 @@
           <RadioButton x:Name="NavZones" Style="{StaticResource NavItem}" Content="Window zones" IsChecked="True" Checked="Nav_Checked" />
           <RadioButton x:Name="NavHomes" Style="{StaticResource NavItem}" Content="App homes" Checked="Nav_Checked" />
           <RadioButton x:Name="NavPin" Style="{StaticResource NavItem}" Content="Pin &amp; fade" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavSpot" Style="{StaticResource NavItem}" Content="Spotlight" Checked="Nav_Checked" />
           <RadioButton x:Name="NavScenes" Style="{StaticResource NavItem}" Content="Scenes" Checked="Nav_Checked" />
           <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
@@ -170,6 +171,30 @@
           </Border>
         </StackPanel>
 
+        <!-- ============ Spotlight ============ -->
+        <StackPanel x:Name="SpotPage" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,20">
+            <CheckBox x:Name="SpotOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Spotlight on"
+                      VerticalAlignment="Center" Click="SpotOn_Click" />
+            <StackPanel Margin="0,0,24,0">
+              <TextBlock Text="Spotlight" Style="{StaticResource H1}" />
+              <TextBlock x:Name="SpotHowTo" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="How dark" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+                         Text="How much the windows around the active one are dimmed. Pinned windows stay bright, and clicks go straight through to the dimmed windows." />
+              <StackPanel Orientation="Horizontal">
+                <Slider x:Name="SpotDim" Minimum="10" Maximum="90" Width="300" SmallChange="5" LargeChange="10"
+                        IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" ValueChanged="SpotDim_Changed" />
+                <TextBlock x:Name="SpotDimLabel" Width="50" Margin="12,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
         <!-- ============ Scenes ============ -->
         <StackPanel x:Name="ScenesPage" Visibility="Collapsed">
           <DockPanel Margin="0,0,0,20">
@@ -185,7 +210,7 @@
           <StackPanel x:Name="SceneList" />
           <Border Style="{StaticResource Card}">
             <StackPanel>
-              <TextBlock Text="Never close" FontSize="15" FontWeight="SemiBold" />
+              <TextBlock Text="Never close" Style="{StaticResource H2}" />
               <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,12" TextWrapping="Wrap"
                          Text="Scenes set to close other apps leave these open." />
               <WrapPanel x:Name="KeepOpenList" Margin="0,0,0,6" />

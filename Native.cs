@@ -159,6 +159,8 @@ public static class Native
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
 
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+
     public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     public static string ClassOf(IntPtr hwnd)

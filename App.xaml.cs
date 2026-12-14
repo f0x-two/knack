@@ -24,6 +24,7 @@ public partial class App : Application
     internal static AppHomes? Homes { get; private set; }
     internal static Tools.PinTool? Pin { get; private set; }
     internal static Scenes? SceneKeys { get; private set; }
+    internal static Tools.Spotlight? Spot { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -36,6 +37,13 @@ public partial class App : Application
         {
             SettingsStore.Load();
             Snapshot.OverlayTest(e.Args[otest + 1]);
+            return;
+        }
+        int tspot = Array.FindIndex(e.Args, a => a.Equals("--test-spotlight", StringComparison.OrdinalIgnoreCase));
+        if (tspot >= 0 && tspot + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Tools.Spotlight.RunTest(e.Args[tspot + 1]);
             return;
         }
         // --test-close "Scene" out.txt AppToReallyClose: lists what the scene would close; only closes that one app.
@@ -115,6 +123,7 @@ public partial class App : Application
         Homes = new AppHomes();
         Pin = new Tools.PinTool();
         SceneKeys = new Scenes();
+        Spot = new Tools.Spotlight();
         SetUpTray();
         Updater.Start();
 
@@ -170,9 +179,11 @@ public partial class App : Application
             SettingsStore.Save();
             window?.Refresh();
         });
-        menu.Opening += (_, _) => pause.Checked = SettingsStore.Current.SnappingPaused;
+        var spot = new Forms.ToolStripMenuItem("Spotlight", null, (_, _) => Spot?.Toggle());
+        menu.Opening += (_, _) => { pause.Checked = SettingsStore.Current.SnappingPaused; spot.Checked = Spot?.On == true; };
         menu.Items.Add(open);
         menu.Items.Add(pause);
+        menu.Items.Add(spot);
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
         var scenes = new Forms.ToolStripMenuItem("Scenes");
@@ -252,6 +263,7 @@ public partial class App : Application
         Homes?.Dispose();
         Pin?.Dispose();
         SceneKeys?.Dispose();
+        Spot?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         window?.Close();
         Shutdown();

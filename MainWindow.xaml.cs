@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => Refresh();
         Updater.StatusChanged += () => Dispatcher.BeginInvoke(ShowUpdateStatus);
         if (App.Pin != null) App.Pin.Changed += () => Dispatcher.BeginInvoke(BuildPinList);
+        if (App.Spot != null) App.Spot.Changed += () => Dispatcher.BeginInvoke(() => SpotOn.IsChecked = App.Spot.On);
         PreviewKeyDown += Capture_KeyDown;
         Deactivated += (_, _) => EndCapture();
         Refresh();
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         PinHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("pin"))} to keep the active window on top of everything. " +
                         $"Hold {string.Join(" + ", Shortcuts.ModNames(Shortcuts.Get("fade").Mods))} and scroll over any window to fade it.";
         BuildPinList();
+        ShowSpot();
         if (capturing == null) { BuildShortcutList(); BuildScenes(); }
         loading = false;
     }
@@ -411,6 +413,31 @@ public partial class MainWindow : Window
 
     void UnpinAll_Click(object sender, RoutedEventArgs e) => App.Pin?.ResetAll();
 
+    // ---- spotlight ----
+
+    void ShowSpot()
+    {
+        SpotOn.IsChecked = App.Spot?.On == true;
+        SpotHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("spotlight"))} to dim everything except the window you're using. " +
+                         "The dim follows you as you switch windows; press it again to turn it off.";
+        SpotDim.Value = SettingsStore.Current.SpotlightDim;
+        SpotDimLabel.Text = $"{SettingsStore.Current.SpotlightDim}%";
+    }
+
+    void SpotOn_Click(object sender, RoutedEventArgs e)
+    {
+        if (SpotOn.IsChecked == true) App.Spot?.TurnOn(); else App.Spot?.TurnOff();
+        SpotOn.IsChecked = App.Spot?.On == true;
+    }
+
+    void SpotDim_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (loading || SpotDimLabel == null) return;
+        SettingsStore.Current.SpotlightDim = (int)e.NewValue;
+        SpotDimLabel.Text = $"{(int)e.NewValue}%";
+        SettingsStore.Save();
+    }
+
     void BuildPinList()
     {
         if (PinList == null) return;
@@ -642,7 +669,7 @@ public partial class MainWindow : Window
             string? warn = null;
             var clash = Shortcuts.ClashesWith(a.Id, b).FirstOrDefault();
             if (clash != null) warn = "Same keys as: " + clash.Name;
-            else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true)))
+            else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true) || (a.Id == "spotlight" && App.Spot?.HotkeyProblem == true)))
                 warn = "Another app already uses these keys";
 
             var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -729,6 +756,7 @@ public partial class MainWindow : Window
         HomesPage.Visibility = NavHomes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PinPage.Visibility = NavPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ScenesPage.Visibility = NavScenes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        SpotPage.Visibility = NavSpot.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NavHomes.IsChecked == true) BuildHomes();
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
