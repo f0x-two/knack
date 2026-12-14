@@ -27,6 +27,7 @@
           <RadioButton x:Name="NavPin" Style="{StaticResource NavItem}" Content="Pin &amp; fade" Checked="Nav_Checked" />
           <RadioButton x:Name="NavSpot" Style="{StaticResource NavItem}" Content="Spotlight" Checked="Nav_Checked" />
           <RadioButton x:Name="NavScenes" Style="{StaticResource NavItem}" Content="Scenes" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavBookmarks" Style="{StaticResource NavItem}" Content="Bookmarks" Checked="Nav_Checked" />
           <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
         </StackPanel>
@@ -215,6 +216,49 @@
               <WrapPanel x:Name="KeepOpenList" Margin="0,0,0,6" />
               <TextBlock Text="ADD AN OPEN APP" Style="{StaticResource MutedText}" FontSize="11" Margin="0,10,0,6" />
               <WrapPanel x:Name="KeepOpenAdd" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ============ Bookmarks ============ -->
+        <StackPanel x:Name="BookmarksPage" Visibility="Collapsed">
+          <StackPanel Margin="0,0,24,20">
+            <TextBlock Text="Bookmarks" Style="{StaticResource H1}" />
+            <TextBlock x:Name="BookmarksHowTo" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Add a bookmark" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+                         Text="Paste a web address (your server's address works too, like 192.168.1.20:8096), or pick a folder or file." />
+              <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="File…" Click="BookmarkFile_Click" Margin="8,0,0,0" ToolTip="Pick a file" />
+                <Button DockPanel.Dock="Right" Content="Folder…" Click="BookmarkFolder_Click" Margin="8,0,0,0" ToolTip="Pick a folder" />
+                <TextBox x:Name="NewBookmarkTarget" Tag="Web address, folder or file" KeyDown="NewBookmark_KeyDown" TextChanged="NewBookmarkTarget_Changed" />
+              </DockPanel>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Add bookmark" Style="{StaticResource AccentButton}" Click="AddBookmark_Click" Margin="8,0,0,0" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox x:Name="NewBookmarkName" Tag="Name, e.g. Jellyfin" KeyDown="NewBookmark_KeyDown" />
+                  <TextBox x:Name="NewBookmarkTags" Grid.Column="2" Tag="Extra search words (optional), e.g. movies tv" KeyDown="NewBookmark_KeyDown" />
+                </Grid>
+              </DockPanel>
+              <TextBlock x:Name="NewBookmarkHint" Style="{StaticResource MutedText}" Margin="2,8,0,0" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Your bookmarks" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+                         Text="Click a name, address or search words to change it. Changes save when you click away." />
+              <StackPanel x:Name="BookmarkList" />
             </StackPanel>
           </Border>
         </StackPanel>

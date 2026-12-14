@@ -103,6 +103,11 @@ public partial class MainWindow : Window
         BuildPinList();
         ShowSpot();
         if (capturing == null) { BuildShortcutList(); BuildScenes(); }
+        var pal = Shortcuts.Get("palette");
+        BookmarksHowTo.Text = "Websites, folders and files you open often. " +
+            (pal.Key == 0 ? "Open the quick palette" : $"Press {Shortcuts.Label(pal)}") +
+            " and type a bookmark's name: Enter opens it in your browser, File Explorer or its usual app.";
+        if (!BookmarkList.IsKeyboardFocusWithin) BuildBookmarks(); // don't yank a box out from under the user mid-edit
         loading = false;
     }
 
@@ -793,7 +798,7 @@ public partial class MainWindow : Window
     {
         var nav = page switch
         {
-            "homes" => NavHomes, "pin" => NavPin, "spotlight" => NavSpot, "scenes" => NavScenes, "settings" => NavSettings,
+            "homes" => NavHomes, "pin" => NavPin, "spotlight" => NavSpot, "scenes" => NavScenes, "bookmarks" => NavBookmarks, "settings" => NavSettings,
             _ => NavZones,
         };
         nav.IsChecked = true;
@@ -808,7 +813,137 @@ public partial class MainWindow : Window
         ScenesPage.Visibility = NavScenes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SpotPage.Visibility = NavSpot.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NavHomes.IsChecked == true) BuildHomes();
+        BookmarksPage.Visibility = NavBookmarks.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---- bookmarks ----
+
+    void BuildBookmarks()
+    {
+        if (BookmarkList == null) return;
+        BookmarkList.Children.Clear();
+        var list = SettingsStore.Current.Bookmarks;
+        if (list.Count == 0)
+        {
+            BookmarkList.Children.Add(new TextBlock { Text = "No bookmarks yet. Add one above.", Foreground = (Brush)FindResource("Muted") });
+            return;
+        }
+        foreach (var bm in list.ToList())
+        {
+            var b = bm;
+            var name = new TextBox { Text = b.Name, Tag = "Name", Padding = new Thickness(12, 8, 12, 8) };
+            var target = new TextBox { Text = b.Target, Tag = "Web address, folder or file", Padding = new Thickness(12, 8, 12, 8) };
+            var tags = new TextBox { Text = b.Tags, Tag = "Extra search words", Padding = new Thickness(12, 8, 12, 8) };
+            var about = new TextBlock { Text = Tools.Bookmarks.Describe(b.Target), FontSize = 12, Margin = new Thickness(2, 6, 0, 0),
+                                        TextTrimming = TextTrimming.CharacterEllipsis };
+            void ShowAbout()
+            {
+                about.Text = Tools.Bookmarks.Describe(b.Target);
+                about.Foreground = Tools.Bookmarks.KindOf(b.Target) == Tools.Bookmarks.Kind.Missing ? (Brush)FindResource("Accent") : (Brush)FindResource("Muted");
+            }
+            ShowAbout();
+            void Commit()
+            {
+                var t = target.Text.Trim();
+                if (t.Length == 0) { target.Text = b.Target; return; } // a bookmark needs somewhere to go; × removes it
+                var n = name.Text.Trim();
+                if (n.Length == 0) n = Tools.Bookmarks.SuggestName(t);
+                if (n == b.Name && t == b.Target && tags.Text.Trim() == b.Tags) return;
+                b.Name = n; b.Target = t; b.Tags = tags.Text.Trim();
+                name.Text = n;
+                SettingsStore.Save();
+                ShowAbout();
+            }
+            foreach (var box in new[] { name, target, tags })
+            {
+                box.LostFocus += (_, _) => Commit();
+                box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Commit(); Keyboard.ClearFocus(); e.Handled = true; } };
+            }
+            var open = new Button { Content = "Open", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Open it now" };
+            open.Click += (_, _) => Tools.Bookmarks.Open(b.Target);
+            var remove = new Button { Content = "✕", Style = (Style)FindResource("TinyButton"), Width = 32, Height = 32, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Remove this bookmark" };
+            remove.Click += (_, _) =>
+            {
+                SettingsStore.Current.Bookmarks.Remove(b);
+                SettingsStore.Save();
+                BuildBookmarks();
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(target, 2); Grid.SetColumn(tags, 4); Grid.SetColumn(open, 5); Grid.SetColumn(remove, 6);
+            foreach (UIElement el in new UIElement[] { name, target, tags, open, remove }) grid.Children.Add(el);
+
+            BookmarkList.Children.Add(new Border
+            {
+                Background = (Brush)FindResource("Glass"), BorderBrush = (Brush)FindResource("Hairline"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 8),
+                Child = new StackPanel { Children = { grid, about } },
+            });
+        }
+    }
+
+    void NewBookmarkTarget_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (NewBookmarkHint == null) return;
+        var t = NewBookmarkTarget.Text.Trim();
+        NewBookmarkHint.Text = t.Length == 0 ? "" : Tools.Bookmarks.Describe(t) +
+            (NewBookmarkName.Text.Trim().Length == 0 ? $" · will be called “{Tools.Bookmarks.SuggestName(t)}” unless you name it" : "");
+        NewBookmarkHint.Foreground = t.Length > 0 && Tools.Bookmarks.KindOf(t) == Tools.Bookmarks.Kind.Missing
+            ? (Brush)FindResource("Accent") : (Brush)FindResource("Muted");
+        NewBookmarkHint.Visibility = NewBookmarkHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void NewBookmark_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { AddBookmark_Click(sender, e); e.Handled = true; }
+    }
+
+    void AddBookmark_Click(object sender, RoutedEventArgs e)
+    {
+        var t = NewBookmarkTarget.Text.Trim();
+        if (t.Length == 0)
+        {
+            NewBookmarkHint.Text = "Paste a web address first, or pick a folder or file.";
+            NewBookmarkHint.Foreground = (Brush)FindResource("Accent");
+            NewBookmarkHint.Visibility = Visibility.Visible;
+            NewBookmarkTarget.Focus();
+            return;
+        }
+        var n = NewBookmarkName.Text.Trim();
+        if (n.Length == 0) n = Tools.Bookmarks.SuggestName(t);
+        SettingsStore.Current.Bookmarks.Add(new Bookmark { Name = n, Target = t, Tags = NewBookmarkTags.Text.Trim() });
+        SettingsStore.Save();
+        NewBookmarkTarget.Text = NewBookmarkName.Text = NewBookmarkTags.Text = "";
+        NewBookmarkHint.Text = $"Added “{n}”. Type its name in the quick palette to open it.";
+        NewBookmarkHint.Foreground = (Brush)FindResource("Green");
+        NewBookmarkHint.Visibility = Visibility.Visible;
+        BuildBookmarks();
+    }
+
+    void BookmarkFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFolderDialog { Title = "Pick a folder to bookmark" };
+        if (d.ShowDialog(this) == true) PickedBookmarkTarget(d.FolderName);
+    }
+
+    void BookmarkFile_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = "Pick a file to bookmark", CheckFileExists = true };
+        if (d.ShowDialog(this) == true) PickedBookmarkTarget(d.FileName);
+    }
+
+    void PickedBookmarkTarget(string path)
+    {
+        NewBookmarkTarget.Text = path;
+        if (NewBookmarkName.Text.Trim().Length == 0) NewBookmarkName.Focus();
     }
 
     void Startup_Click(object sender, RoutedEventArgs e)

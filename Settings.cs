@@ -37,6 +37,17 @@ public sealed class AppSettings
     public int? MediaY { get; set; }
     /// <summary>Palette web search engine: google, bing, duckduckgo or brave.</summary>
     public string SearchEngine { get; set; } = "google";
+    /// <summary>Palette bookmarks: websites, folders and files the user can find by name.</summary>
+    public List<Bookmark> Bookmarks { get; set; } = new();
+}
+
+/// <summary>A palette bookmark. Target is a web address, a folder or a file.</summary>
+public sealed class Bookmark
+{
+    public string Name { get; set; } = "";
+    public string Target { get; set; } = "";
+    /// <summary>Extra words the palette search matches (e.g. "movies tv" for a media server).</summary>
+    public string Tags { get; set; } = "";
 }
 
 /// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>

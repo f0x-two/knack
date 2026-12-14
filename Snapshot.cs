@@ -18,6 +18,14 @@ internal static class Snapshot
     public static void Run(string folder)
     {
         Directory.CreateDirectory(folder);
+        if (SettingsStore.Demo) // sample bookmarks: nothing personal (a LAN address, a shared folder, a Windows file)
+            SettingsStore.Current.Bookmarks.AddRange(new[]
+            {
+                new Bookmark { Name = "Jellyfin", Target = "192.168.1.20:8096", Tags = "movies tv shows server" },
+                new Bookmark { Name = "Shared documents", Target = @"C:\Users\Public\Documents" },
+                new Bookmark { Name = "Hosts file", Target = @"C:\Windows\System32\drivers\etc\hosts" },
+                new Bookmark { Name = "Knack on GitHub", Target = "https://github.com/f0x-two/knack" },
+            });
 
         var w = new MainWindow { Left = -20000, Top = -20000, ShowActivated = false };
         w.Show();
@@ -36,6 +44,9 @@ internal static class Snapshot
         w.NavScenes.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "scenes.png"));
+        w.NavBookmarks.IsChecked = true;
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "bookmarks.png"));
         w.NavSettings.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
@@ -45,10 +56,15 @@ internal static class Snapshot
         var self = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         var items = Tools.Palette.Actions(self);
         var lines = new List<string> { "(nothing typed): " + string.Join(" | ", items.ConvertAll(i => i.Name)) };
-        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube" })
+        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book" })
             lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
-        foreach (var q in new[] { "", "sp" })
+        // How bookmark targets are read: address with/without scheme, LAN address, quoted path, env var, junk.
+        File.WriteAllLines(Path.Combine(folder, "bookmark-targets.txt"),
+            new[] { "jellyfin.local:8096", "192.168.1.20:8096", "localhost:3000", "https://example.com/a?b=c", "example.com",
+                    "\"C:\\Windows\"", "%WINDIR%\\notepad.exe", @"C:\nope\missing", "just words", "steam://open/games" }
+            .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
+        foreach (var q in new[] { "", "sp", "jelly" })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();

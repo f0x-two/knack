@@ -146,16 +146,21 @@ internal sealed class Palette : IDisposable
         }));
 
         foreach (var (page, name) in new[] { ("zones", "Window zones"), ("homes", "App homes"), ("pin", "Pin & fade"),
-                     ("spotlight", "Spotlight"), ("scenes", "Scenes"), ("settings", "Settings") })
+                     ("spotlight", "Spotlight"), ("scenes", "Scenes"), ("bookmarks", "Bookmarks"), ("settings", "Settings") })
         {
             var p = page;
             list.Add(new($"Open Knack: {name}", "Opens the Knack window", "", () => (Application.Current as App)?.OpenPage(p)));
         }
+        list.Add(new("Add a bookmark", "A website, folder or file to find here by name", "", () => (Application.Current as App)?.OpenPage("bookmarks"),
+            "new bookmark link website site url folder file shortcut favourite favorite save"));
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
         list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
 
+        // Bookmarks after the actions (so they don't crowd the empty palette) but before windows and apps, so "jelly"
+        // finds the user's Jellyfin bookmark before a Jellyfin app or window.
+        list.AddRange(Bookmarks.Items());
         list.AddRange(WebSearch.HelpItems());
 
         if (SettingsStore.Demo) return list; // public screenshots: keep this PC's windows and apps out
