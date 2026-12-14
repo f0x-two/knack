@@ -22,9 +22,11 @@ internal sealed class Palette : IDisposable
     PaletteWindow? window;
 
     const int IdUpdate = 2;
+    const int IdForceQuit = 3;
 
     public bool HotkeyProblem { get; private set; }
     public bool UpdateHotkeyProblem { get; private set; }
+    public bool ForceQuitHotkeyProblem { get; private set; }
 
     public Palette()
     {
@@ -39,13 +41,16 @@ internal sealed class Palette : IDisposable
     {
         Native.UnregisterHotKey(hotkeys.Handle, IdPalette);
         Native.UnregisterHotKey(hotkeys.Handle, IdUpdate);
-        HotkeyProblem = UpdateHotkeyProblem = false;
+        Native.UnregisterHotKey(hotkeys.Handle, IdForceQuit);
+        HotkeyProblem = UpdateHotkeyProblem = ForceQuitHotkeyProblem = false;
         if (Shortcuts.Suspended) return;
         var b = Shortcuts.Get("palette");
         if (b.Key != 0) HotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdPalette, b.Mods | Native.MOD_NOREPEAT, b.Key);
         // The Update now shortcut lives here too: it's one more "run an action" hotkey, like the palette.
         var u = Shortcuts.Get("update");
         if (u.Key != 0) UpdateHotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdUpdate, u.Mods | Native.MOD_NOREPEAT, u.Key);
+        var f = Shortcuts.Get("forcequit");
+        if (f.Key != 0) ForceQuitHotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdForceQuit, f.Mods | Native.MOD_NOREPEAT, f.Key);
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -53,6 +58,7 @@ internal sealed class Palette : IDisposable
         if (msg != Native.WM_HOTKEY) return IntPtr.Zero;
         if (wParam.ToInt32() == IdPalette) { handled = true; Open(); }
         else if (wParam.ToInt32() == IdUpdate) { handled = true; _ = Updater.UpdateNowAsync(); }
+        else if (wParam.ToInt32() == IdForceQuit) { handled = true; ForceQuit.Start(); }
         return IntPtr.Zero;
     }
 
@@ -71,14 +77,29 @@ internal sealed class Palette : IDisposable
     /// <param name="App">For open windows: the app's name, ranked as if it started the name (so "chrome" finds
     /// Chrome's windows before the "open Chrome" app entry).</param>
     /// <param name="Fill">Instead of running: put this text in the search box (e.g. "yt " to start a YouTube search).</param>
-    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null);
+    /// <param name="Alt">What Ctrl+Enter does instead (files: show in folder; emoji: copy only).</param>
+    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null,
+        Action? Alt = null);
 
     const int MaxShownRows = 9;
 
     /// <summary>What the palette shows for what's typed: matching actions, windows and apps, plus web search rows.
     /// "yt cats" puts the YouTube search first; any other text gets a web search as the last visible row.</summary>
-    public static List<Item> Search(List<Item> all, string query)
+    /// <param name="filesNow">Run a file search ("f …") right away; the palette window does it in the background instead.</param>
+    public static List<Item> Search(List<Item> all, string query, bool filesNow = false)
     {
+        if (FileSearch.QueryOf(query) is { } fq)
+            return filesNow ? FileSearch.Items(fq)
+                : new() { new(fq.Length == 0 ? "Recent files…" : $"Looking for files called \"{fq}\"…", "", "", () => { }, Fill: query) };
+        if (Emoji.QueryOf(query) is { } eq) return Emoji.Items(eq.Query, eq.SymbolsOnly);
+        if (PhoneQr.QueryOf(query) is { } qq)
+        {
+            var item = PhoneQr.Item(qq);
+            if (qq.Length > 0) return new() { item };
+            var rest = Filter(all, query).Where(i => i.Name != item.Name).ToList();
+            rest.Insert(0, item);
+            return rest;
+        }
         var results = Filter(all, query);
         if (WebSearch.PrefixItem(query) is { } site) results.Insert(0, site);
         else if (WebSearch.AnyItem(query) is { } any) results.Insert(Math.Min(results.Count, MaxShownRows - 1), any);
@@ -141,6 +162,18 @@ internal sealed class Palette : IDisposable
         if (App.Mini is { Count: > 0 } minis)
             list.Add(new("Close all mini-views", $"{minis.Count} open", "", minis.CloseAll, "live mini view picture in picture pip"));
 
+        list.Add(new("Find a file", "Type f, a space and part of its name · Ctrl+Enter shows it in its folder", "", () => { },
+            "file search find document folder open explorer", Fill: FileSearch.Prefix + " "));
+        list.Add(new("Recent files", "Files and folders you opened lately", "", () => { },
+            "recent files last opened history documents latest", Fill: FileSearch.Prefix + " "));
+        list.Add(new("Emoji", "Type : and a word, like :fire · Enter pastes it where you were typing", "", () => { },
+            "emoji emoticon smiley face icon paste insert", Fill: ":"));
+        list.Add(new("Symbols", "Type sym and a word, like sym degree · ° × → © ½ ¯\\_(ツ)_/¯", "", () => { },
+            "symbol special character degree arrow copyright dash accent shrug paste insert", Fill: "sym "));
+        list.Add(PhoneQr.HelpItem());
+        list.Add(new("Force quit an app", "Click a frozen window to close it at once", K("forcequit"), ForceQuit.Start,
+            "kill end task frozen not responding hung stuck crash close terminate"));
+
         list.Add(new("Put every app back in its home", "App homes", K("home"), () => AppHomes.PutAllHome()));
         list.Add(new("Unpin and unfade all windows", "Pin & fade", "", () => App.Pin?.ResetAll()));
         bool paused = SettingsStore.Current.SnappingPaused;
@@ -159,6 +192,8 @@ internal sealed class Palette : IDisposable
         list.Add(new("Add a bookmark", "A website, folder or file to find here by name", "", () => (Application.Current as App)?.OpenPage("bookmarks"),
             "new bookmark link website site url folder file shortcut favourite favorite save"));
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
+        list.Add(new("Choose which folders file search covers", "Opens Windows' Indexing Options", "", FileSearch.OpenIndexingOptions,
+            "file search index indexing drives folders add locations"));
         list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
@@ -248,7 +283,7 @@ internal sealed class PaletteWindow : Window
             Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
         };
 
-        box.TextChanged += (_, _) => { shown = Palette.Search(all, box.Text); selected = 0; Render(); };
+        box.TextChanged += (_, _) => Requery();
         PreviewKeyDown += OnKey;
         // Closing deactivates the window too; calling Close() again mid-close throws and used to crash Knack.
         Closing += (_, _) => closing = true;
@@ -279,8 +314,37 @@ internal sealed class PaletteWindow : Window
         Keyboard.Focus(box);
     }
 
-    /// <summary>Snapshots only: type into the search box.</summary>
-    internal void SetQuery(string q) => box.Text = q;
+    /// <summary>Snapshots only: type into the search box (file searches run straight away).</summary>
+    internal void SetQuery(string q)
+    {
+        box.Text = q;
+        if (FileSearch.QueryOf(q) != null) { shown = Palette.Search(all, q, filesNow: true); selected = 0; Render(); }
+    }
+
+    int searchId;
+
+    /// <summary>Match what's typed. File searches go to Windows Search in the background and fill in a moment later.</summary>
+    void Requery()
+    {
+        var text = box.Text;
+        shown = Palette.Search(all, text);
+        selected = 0;
+        Render();
+        int id = ++searchId;
+        if (FileSearch.QueryOf(text) is not { } fq) return;
+        System.Threading.Tasks.Task.Run(async () =>
+        {
+            if (fq.Length > 0) await System.Threading.Tasks.Task.Delay(120); // wait for a pause in typing
+            if (id != searchId) return null;
+            try { return FileSearch.Items(fq); } catch { return null; }
+        }).ContinueWith(t => Dispatcher.BeginInvoke(() =>
+        {
+            if (id != searchId || closing || t.Result == null) return;
+            shown = t.Result;
+            selected = 0;
+            Render();
+        }));
+    }
 
     static Native.POINT MousePos() { Native.GetCursorPos(out var p); return p; }
 
@@ -292,7 +356,7 @@ internal sealed class PaletteWindow : Window
             case Key.Down: Move(+1); e.Handled = true; break;
             case Key.Up: Move(-1); e.Handled = true; break;
             case Key.Tab: Move(Keyboard.Modifiers == ModifierKeys.Shift ? -1 : +1); e.Handled = true; break;
-            case Key.Enter: RunSelected(); e.Handled = true; break;
+            case Key.Enter: RunSelected(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)); e.Handled = true; break;
         }
     }
 
@@ -304,10 +368,11 @@ internal sealed class PaletteWindow : Window
         Render();
     }
 
-    void RunSelected()
+    void RunSelected(bool alt = false)
     {
         if (selected >= shown.Count) return;
-        Run(shown[selected]);
+        var item = shown[selected];
+        Run(alt && item.Alt != null ? item with { Run = item.Alt } : item);
     }
 
     void Run(Palette.Item item)

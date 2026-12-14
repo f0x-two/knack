@@ -303,15 +303,20 @@
           </Border>
           <Border Style="{StaticResource Card}">
             <StackPanel>
-              <TextBlock Text="Web search" Style="{StaticResource H2}" />
-              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+              <TextBlock Text="Palette search" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,8" TextWrapping="Wrap"
                          Text="Type anything in the quick palette to search the web. Start with g, yt, w, r, a, m, gh or img and a space to search the web, YouTube, Wikipedia, Reddit, Amazon, Maps, GitHub or images." />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,12" TextWrapping="Wrap"
+                         Text="f and a space finds files by name (on its own: recent files; Ctrl+Enter shows the file in its folder). :fire pastes an emoji and sym degree a symbol. qr shows what you copied as a QR code for your phone." />
               <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="EngGoogle" Tag="google" GroupName="eng" Style="{StaticResource Segment}" Content="Google" Click="Engine_Click" />
                 <RadioButton x:Name="EngBing" Tag="bing" GroupName="eng" Style="{StaticResource Segment}" Content="Bing" Click="Engine_Click" />
                 <RadioButton x:Name="EngDdg" Tag="duckduckgo" GroupName="eng" Style="{StaticResource Segment}" Content="DuckDuckGo" Click="Engine_Click" />
                 <RadioButton x:Name="EngBrave" Tag="brave" GroupName="eng" Style="{StaticResource Segment}" Content="Brave" Click="Engine_Click" />
               </StackPanel>
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,12,0,8" TextWrapping="Wrap"
+                         Text="File search uses the Windows search index, which covers your user folders. Add other drives and folders in Windows' Indexing Options." />
+              <Button Content="Choose folders for file search" Click="IndexingOptions_Click" HorizontalAlignment="Left" />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Card}">
@@ -336,7 +341,7 @@
             <StackPanel>
               <TextBlock Text="About" Style="{StaticResource H2}" />
               <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
-                         Text="Knack is a small kit of PC shortcuts: window zones, app homes, pin &amp; fade, spotlight, scenes, the quick palette and media controls. Your settings are saved in %APPDATA%\Knack." />
+                         Text="Knack is a small kit of PC shortcuts: window zones, app homes, pin &amp; fade, live mini-views, spotlight, scenes, bookmarks, media controls, force quit and the quick palette (windows, apps, web search, file search, emoji and send to phone). Your settings are saved in %APPDATA%\Knack." />
             </StackPanel>
           </Border>
         </StackPanel>

@@ -162,6 +162,11 @@ public static class Native
 
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
 
+    // ---- force quit ----
+    [DllImport("user32.dll")] public static extern IntPtr GetTopWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc proc, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string? cls, string? title);
+
     public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     public static string ClassOf(IntPtr hwnd)

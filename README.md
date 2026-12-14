@@ -78,6 +78,23 @@ search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
 File Explorer or the file's usual app.
 
+**File search (v0.17):** type `f`, a space and part of a file name: `f budget`. Results come from the Windows search
+index, so they show up as you type. Enter opens the file, Ctrl+Enter shows it in its folder. `f` and a space on its own
+lists your **recent files**. The index covers your user folders; add other drives in Windows' Indexing Options (Settings
+→ Palette search → Choose folders for file search).
+
+**Emoji and symbols (v0.17):** `:fire` finds 🔥 and `sym degree` finds °. Enter pastes it into whatever you were typing
+in, Ctrl+Enter only copies it. Arrows, maths, currency, ™ ©, and `sym shrug` for ¯\\_(ツ)_/¯.
+
+**Send to phone (v0.17):** copy a link (or any text), type `qr` and press Enter. Knack shows it as a big QR code; point
+your phone's camera at it to open the link. `qr some text` sends that text instead. Nothing leaves your PC.
+
+### Force quit (v0.17)
+
+`Ctrl + Win + Alt + Q` turns the mouse into a crosshair. The window under it gets an orange outline and its app's
+name; click it and that app closes at once, like Task Manager's End task. Esc or a right-click cancels. Windows' own
+parts (the desktop, taskbar, File Explorer) and Knack can't be picked. Also in the palette: "Force quit an app".
+
 ### Media mini-player (v0.9)
 
 `Ctrl + Win + Alt + M` shows a small card next to the mouse with what's playing in any app (Spotify, a browser tab…):

@@ -462,6 +462,8 @@ public partial class MainWindow : Window
 
     void CloseMini_Click(object sender, RoutedEventArgs e) => App.Mini?.CloseAll();
 
+    void IndexingOptions_Click(object sender, RoutedEventArgs e) => Tools.FileSearch.OpenIndexingOptions();
+
     // ---- spotlight ----
 
     void ShowSpot()
@@ -722,6 +724,7 @@ public partial class MainWindow : Window
                 (a.Id == "palette" && App.Palette?.HotkeyProblem == true) ||
                 (a.Id == "miniview" && App.Mini?.HotkeyProblem == true) ||
                 (a.Id == "update" && App.Palette?.UpdateHotkeyProblem == true) ||
+                (a.Id == "forcequit" && App.Palette?.ForceQuitHotkeyProblem == true) ||
                 (a.Id == "media" && App.Media?.HotkeyProblem == true)))
                 warn = "Another app already uses these keys";
 

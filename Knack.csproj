@@ -10,7 +10,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Knack</RootNamespace>
     <AssemblyName>Knack</AssemblyName>
-    <Version>0.16.0</Version>
+    <Version>0.17.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF app: DPI awareness comes from app.manifest on purpose (WinForms is only used for the tray icon). -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
@@ -26,6 +26,11 @@
 
   <ItemGroup>
     <Resource Include="Assets\Knack.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="System.Data.OleDb" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

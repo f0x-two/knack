@@ -56,22 +56,39 @@ internal static class Snapshot
         var self = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         var items = Tools.Palette.Actions(self);
         var lines = new List<string> { "(nothing typed): " + string.Join(" | ", items.ConvertAll(i => i.Name)) };
-        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book" })
-            lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
+        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube", "jelly", "movies", "hosts", "shared", "bookmark", "github", "add book",
+                     "f budget", "f ", "f zzz", ":fire", ":heart", ":", "sym deg", "sym arrow", "sym shrug", "qr", "qr hello there", "kill", "frozen", "emoji", "recent", "phone", "find file", "index" })
+            lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q, filesNow: true).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
         // How bookmark targets are read: address with/without scheme, LAN address, quoted path, env var, junk.
         File.WriteAllLines(Path.Combine(folder, "bookmark-targets.txt"),
             new[] { "jellyfin.local:8096", "192.168.1.20:8096", "localhost:3000", "https://example.com/a?b=c", "example.com",
                     "\"C:\\Windows\"", "%WINDIR%\\notepad.exe", @"C:\nope\missing", "just words", "steam://open/games" }
             .Select(t => $"{t} -> {Tools.Bookmarks.KindOf(t)} | {Tools.Bookmarks.Describe(t)} | name {Tools.Bookmarks.SuggestName(t)} | url {Tools.Bookmarks.AsUrl(t)}"));
-        foreach (var q in new[] { "", "sp", "jelly" })
+        foreach (var q in new[] { "", "sp", "jelly", "f budget", ":heart", "qr" })
         {
             var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
             p.Show();
             p.SetQuery(q);
             p.UpdateLayout();
-            Save((FrameworkElement)p.Content, Path.Combine(folder, $"palette{(q.Length > 0 ? "-" + q : "")}.png"));
+            var safe = new string(q.Where(char.IsLetterOrDigit).ToArray());
+            Save((FrameworkElement)p.Content, Path.Combine(folder, $"palette{(safe.Length > 0 ? "-" + safe : "")}.png"));
             p.Close();
+        }
+        // Send to phone and force quit, as they look on screen.
+        var qr = new Tools.QrWindow("https://github.com/f0x-two/knack") { ShowActivated = false };
+        qr.Show();
+        qr.UpdateLayout();
+        Save((FrameworkElement)qr.Content, Path.Combine(folder, "send-to-phone.png"));
+        qr.Close();
+        foreach (var (app, refusal, file) in new[] { ("Notepad", (string?)null, "force-quit.png"), ("File Explorer", "That's part of Windows", "force-quit-refused.png") })
+        {
+            var holder = new Window { Left = -20000, Top = -20000, SizeToContent = SizeToContent.WidthAndHeight, ShowActivated = false,
+                                      WindowStyle = WindowStyle.None, Content = Tools.ForceQuit.SampleLabel(app, refusal) };
+            holder.Show();
+            holder.UpdateLayout();
+            Save((FrameworkElement)holder.Content, Path.Combine(folder, file));
+            holder.Close();
         }
         w.Hide();
 

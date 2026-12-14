@@ -86,6 +86,31 @@ public partial class App : Application
             Tools.MiniViews.RunTest(e.Args[tmini + 1]);
             return;
         }
+        int tfq = Array.FindIndex(e.Args, a => a.Equals("--test-forcequit", StringComparison.OrdinalIgnoreCase));
+        if (tfq >= 0 && tfq + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Tools.ForceQuit.RunTest(e.Args[tfq + 1]);
+            return;
+        }
+        if (e.Args.Any(a => a.Equals("--test-target", StringComparison.OrdinalIgnoreCase))) { Tools.ForceQuit.ShowTestTarget(); return; }
+        // Tests only: real file searches and recent files on this PC, written to a file (opens nothing).
+        int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
+        if (tfiles >= 0 && tfiles + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var q in new[] { "", "knack", "readme", "png", "zzzqqq" })
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var hits = q.Length == 0 ? Tools.FileSearch.Recent() : Tools.FileSearch.Find(q);
+                lines.Add($"'{q}': {hits.Count} in {sw.ElapsedMilliseconds} ms");
+                lines.AddRange(hits.Take(5).Select(h => $"   {(h.Folder ? "[dir] " : "")}{h.Path} | {h.Modified:g}"));
+            }
+            System.IO.File.WriteAllLines(e.Args[tfiles + 1], lines);
+            Shutdown();
+            return;
+        }
         int tspot = Array.FindIndex(e.Args, a => a.Equals("--test-spotlight", StringComparison.OrdinalIgnoreCase));
         if (tspot >= 0 && tspot + 1 < e.Args.Length)
         {
