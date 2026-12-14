@@ -606,11 +606,14 @@ internal sealed class PaletteWindow : Window
         }
         // Learn what was picked for what was typed (files learn when they open; see FileSearch.Open).
         if (Palette.SourceFor(box.Text, out _) == null && !SettingsStore.Demo) SearchHistory.RecordPick(item, box.Text);
-        if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
-        if (item.Stay)
+        if (item.Fill != null && !item.Stay) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
+        if (item.Stay) // tool menus (tidy, space, boost…): do it and stay, so several changes can follow
         {
             try { item.Run(); } catch { }
-            Requery(keepSelection: true);
+            confirming = null;
+            confirmItem = null;
+            if (item.Fill != null && item.Fill != box.Text) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); } // e.g. up a level after recycling the folder
+            else Requery(keepSelection: true);
             return;
         }
         running = true;

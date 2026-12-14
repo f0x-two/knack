@@ -153,7 +153,7 @@ internal static class SpaceFinder
         }
         if (CanRecycle(dir))
             rows.Add(new Palette.Item($"Move {Path.GetFileName(dir.TrimEnd('\\'))} to the Recycle Bin", $"{Size(total)} · {dir} · Enter twice", "", () => RecycleInBackground(dir),
-                Id: Palette.NoPin, Confirm: $"Press Enter again to move {dir} to the Recycle Bin"));
+                Id: Palette.NoPin, Stay: true, Fill: "space " + (Path.GetDirectoryName(dir.TrimEnd('\\')) ?? ""), Confirm: $"Press Enter again to move {dir} to the Recycle Bin"));
         rows.Add(new Palette.Item("Run Disk Cleanup", "Windows' own cleaner: temp files, old updates, thumbnails", "",
             () => Start("cleanmgr.exe"), Id: Palette.NoPin));
         return rows;

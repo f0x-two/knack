@@ -191,7 +191,7 @@ internal static class Boost
         rows.Add(power);
         if (startup != null) rows.Add(startup);
         rows.Add(new Palette.Item("Restart Windows Explorer", "Fixes a stuck taskbar, Start menu or File Explorer · your apps stay open", "", RestartExplorer,
-            "explorer taskbar frozen stuck", Id: Palette.NoPin, Confirm: "Press Enter again to restart Explorer (the taskbar blinks)"));
+            "explorer taskbar frozen stuck", Id: Palette.NoPin, Stay: true, Confirm: "Press Enter again to restart Explorer (the taskbar blinks)"));
         return rows;
     }
 

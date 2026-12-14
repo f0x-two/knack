@@ -39,8 +39,8 @@ internal static class AppStore
         catch (Win32Exception) { return NoWinget(); }
         catch (OperationCanceledException) { return new(); }
         if (found.Count == 0) return new() { Palette.Info($"No apps called \"{q}\"", "Try another name, or the company's name") };
-        return found.Take(30).Select(p => new Palette.Item(p.Name, $"{p.Id} · {p.Version} · Enter twice installs it", "", () => Install(p, false),
-            "app install", Id: Palette.NoPin, Confirm: $"Press Enter again to install {p.Name}")).ToList();
+        return found.Take(30).Select(p => new Palette.Item(p.Name, $"{p.Id} · {p.Version} · " + (StateOf(p.Id) ?? "Enter twice installs it"), "", () => Install(p, false),
+            "app install", Id: Palette.NoPin, Stay: true, Confirm: $"Press Enter again to install {p.Name}")).ToList();
     }
 
     static List<Palette.Item> UpdateItems(CancellationToken cancel)
@@ -53,10 +53,10 @@ internal static class AppStore
         var rows = new List<Palette.Item>
         {
             new($"Update all {list.Count} apps", string.Join(", ", list.Take(4).Select(p => p.Name)) + (list.Count > 4 ? "…" : "") + " · Enter twice",
-                "", UpdateAll, Id: Palette.NoPin, Confirm: $"Press Enter again to update all {list.Count} apps"),
+                "", UpdateAll, Id: Palette.NoPin, Stay: true, Confirm: $"Press Enter again to update all {list.Count} apps"),
         };
-        rows.AddRange(list.Select(p => new Palette.Item(p.Name, $"{p.Version} → {p.Available} · Enter twice updates it", "", () => Install(p, true),
-            Id: Palette.NoPin, Confirm: $"Press Enter again to update {p.Name} to {p.Available}")));
+        rows.AddRange(list.Select(p => new Palette.Item(p.Name, $"{p.Version} → {p.Available} · " + (StateOf(p.Id) ?? StateOf(AllId) ?? "Enter twice updates it"), "", () => Install(p, true),
+            Id: Palette.NoPin, Stay: true, Confirm: $"Press Enter again to update {p.Name} to {p.Available}")));
         return rows;
     }
 
@@ -68,31 +68,60 @@ internal static class AppStore
 
     // ---- installing ----
 
-    static int busy;
+    // One winget at a time (it can't run two installs at once), so picks wait in a queue and run in order.
+    sealed record Job(string Id, string Args, string Doing, string Done, string Failed);
+    static readonly object gate = new();
+    static readonly Queue<Job> queue = new();
+    static readonly Dictionary<string, string> states = new(StringComparer.OrdinalIgnoreCase);
+    static bool pumping;
+    const string AllId = "*all*";
+
+    /// <summary>"In the queue" or "Installing now…" for an app Knack is busy with, else null.</summary>
+    static string? StateOf(string id) { lock (gate) return states.TryGetValue(id, out var s) ? s : null; }
 
     static void Install(Package p, bool update) =>
-        Start(update ? $"upgrade --id \"{p.Id}\" -e" : $"install --id \"{p.Id}\" -e", update ? $"Updating {p.Name}" : $"Installing {p.Name}",
+        Start(p.Id, update ? $"upgrade --id \"{p.Id}\" -e" : $"install --id \"{p.Id}\" -e", update ? $"Updating {p.Name}" : $"Installing {p.Name}",
             update ? $"{p.Name} is updated" : $"{p.Name} is installed", update ? $"{p.Name} didn't update" : $"{p.Name} didn't install");
 
-    static void UpdateAll() => Start("upgrade --all", "Updating your apps", "Your apps are updated", "Some apps didn't update");
+    static void UpdateAll() => Start(AllId, "upgrade --all", "Updating your apps", "Your apps are updated", "Some apps didn't update");
 
-    static void Start(string args, string doing, string done, string failed)
+    static void Start(string id, string args, string doing, string done, string failed)
     {
         if (SettingsStore.Demo) return;
-        if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) { Palette.Tell("Knack is still installing", "Try again when it's done"); return; }
-        Palette.Tell(doing + "…", "Knack tells you when it's done · some apps ask for permission");
-        System.Threading.Tasks.Task.Run(() =>
+        int ahead;
+        lock (gate)
         {
+            if (states.ContainsKey(id)) { Palette.Tell("Already on Knack's list", doing + " is queued or running"); return; }
+            queue.Enqueue(new Job(id, args, doing, done, failed));
+            states[id] = "In the queue";
+            ahead = queue.Count - 1 + (pumping ? 1 : 0);
+            if (!pumping) { pumping = true; System.Threading.Tasks.Task.Run(Pump); }
+        }
+        if (ahead > 0) Palette.Tell(doing + " next", $"Queued · {ahead} ahead of it · Knack tells you as each one finishes");
+    }
+
+    static void Pump()
+    {
+        while (true)
+        {
+            Job job;
+            lock (gate)
+            {
+                if (queue.Count == 0) { pumping = false; return; }
+                job = queue.Dequeue();
+                states[job.Id] = job.Doing + " now…";
+            }
+            Palette.Tell(job.Doing + "…", "Knack tells you when it's done · some apps ask for permission");
             try
             {
-                var (code, output) = RunFull(args + " --accept-package-agreements", CancellationToken.None, TimeSpan.FromMinutes(30));
-                Log(args, output);
+                var (code, output) = RunFull(job.Args + " --accept-package-agreements", CancellationToken.None, TimeSpan.FromMinutes(30));
+                Log(job.Args, output);
                 var last = output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 3 && !l.All(c => "-\\|/ ".Contains(c))) ?? "";
-                Palette.Tell(code == 0 ? done : failed, code == 0 ? "Done" : last);
+                Palette.Tell(code == 0 ? job.Done : job.Failed, code == 0 ? "Done" : last);
             }
-            catch (Exception e) { Palette.Tell(failed, e.Message); }
-            finally { busy = 0; }
-        });
+            catch (Exception e) { Palette.Tell(job.Failed, e.Message); }
+            finally { lock (gate) states.Remove(job.Id); }
+        }
     }
 
     static void Log(string args, string output)

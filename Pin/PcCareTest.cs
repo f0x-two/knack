@@ -35,8 +35,12 @@ internal static class PcCareTest
         var search = Palette.Search(all, "install vlc", now: true);
         Check("install vlc finds VLC", search.Any(r => r.Name == "VLC media player" && r.Hint.Contains("VideoLAN.VLC")), $"{sw.ElapsedMilliseconds} ms · {Rows(search)}");
         Check("…and installing needs Enter twice", search.All(r => r.Confirm != null), "");
+        Check("…and the palette stays open after, for more picks", search.All(r => r.Stay), "");
         sw.Restart();
         var upd = Palette.Search(all, "updates ", now: true);
+        Check("updates stay open after each pick", upd.Where(r => r.Confirm != null).All(r => r.Stay), "");
+        var boostStay = Palette.Search(all, "boost ", now: true);
+        Check("boost changes stay open", boostStay.Where(r => r.Confirm != null || r.Alt != null).All(r => r.Stay), Rows(boostStay.Where(r => !r.Stay).ToList()));
         Check("updates lists apps with versions", upd.Count > 0 && (upd[0].Name.StartsWith("Update all") || upd[0].Name.Contains("up to date")), $"{sw.ElapsedMilliseconds} ms · {Rows(upd)}");
         string Line(string a, string b, string c, string d, string e) => $"{a,-9}{b,-14}{c,-9}{d,-10}{e}\r\n";
         var sample = "\r  -\r  \\\r\n" + Line("Name", "Id", "Version", "Available", "Source") + new string('-', 48) + "\r\n" +
