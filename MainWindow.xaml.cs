@@ -466,9 +466,40 @@ public partial class MainWindow : Window
         BuildShortcutList();
     }
 
+    void BuildKeepOpen()
+    {
+        if (KeepOpenList == null) return;
+        var keep = SettingsStore.Current.KeepOpen;
+        KeepOpenList.Children.Clear();
+        KeepOpenAdd.Children.Clear();
+        if (keep.Count == 0)
+            KeepOpenList.Children.Add(new TextBlock { Text = "Nothing yet.", Foreground = (Brush)FindResource("Muted") });
+        foreach (var k in keep.ToList())
+        {
+            var app = k;
+            var chip = new Button { Content = app + "  ×", Margin = new Thickness(0, 0, 8, 8), ToolTip = "Remove from Never close" };
+            chip.Click += (_, _) => { keep.Remove(app); SettingsStore.Save(); BuildKeepOpen(); };
+            KeepOpenList.Children.Add(chip);
+        }
+        var open = Knack.Zones.AppHomes.OpenWindows()
+            .Where(w => !keep.Contains(w.App, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(w => w.App, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+            .OrderBy(w => w.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        if (open.Count == 0)
+            KeepOpenAdd.Children.Add(new TextBlock { Text = "No other apps are open.", Foreground = (Brush)FindResource("Muted") });
+        foreach (var w in open)
+        {
+            var app = w.App;
+            var add = new Button { Content = "+ " + w.Name, Margin = new Thickness(0, 0, 8, 8), ToolTip = app + ".exe" };
+            add.Click += (_, _) => { keep.Add(app); SettingsStore.Save(); BuildKeepOpen(); };
+            KeepOpenAdd.Children.Add(add);
+        }
+    }
+
     void BuildScenes()
     {
         if (SceneList == null) return;
+        BuildKeepOpen();
         SceneList.Children.Clear();
         var list = SettingsStore.Current.Scenes;
         if (list.Count == 0)
@@ -526,7 +557,16 @@ public partial class MainWindow : Window
                 BuildShortcutList();
             };
 
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12), Children = { name, keys } };
+            var closeOthers = new CheckBox
+            {
+                Content = "Close other apps", IsChecked = scene.CloseOthers, Margin = new Thickness(16, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "Running this scene asks every app that isn't in it to close, like pressing its X. Apps with unsaved work still ask first. Apps on the Never close list stay open.",
+            };
+            closeOthers.SetResourceReference(StyleProperty, "Switch");
+            closeOthers.Click += (_, _) => { scene.CloseOthers = closeOthers.IsChecked == true; SettingsStore.Save(); };
+
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12), Children = { name, keys, closeOthers } };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { run, update, delete } };
 
             var body = new StackPanel { Children = { head } };

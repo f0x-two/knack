@@ -38,6 +38,17 @@ public partial class App : Application
             Snapshot.OverlayTest(e.Args[otest + 1]);
             return;
         }
+        // --test-close "Scene" out.txt AppToReallyClose: lists what the scene would close; only closes that one app.
+        int tclose = Array.FindIndex(e.Args, a => a.Equals("--test-close", StringComparison.OrdinalIgnoreCase));
+        if (tclose >= 0 && tclose + 3 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            var sc = SettingsStore.Current.Scenes.FirstOrDefault(s => s.Name.Equals(e.Args[tclose + 1], StringComparison.OrdinalIgnoreCase));
+            var names = sc == null ? new System.Collections.Generic.List<string> { "(no such scene)" } : Scenes.CloseOthers(sc, test: true, onlyApp: e.Args[tclose + 3]);
+            System.IO.File.WriteAllLines(e.Args[tclose + 2], names);
+            Shutdown();
+            return;
+        }
         int aumid = Array.FindIndex(e.Args, a => a.Equals("--test-aumid", StringComparison.OrdinalIgnoreCase));
         if (aumid >= 0 && aumid + 2 < e.Args.Length)
         {

@@ -183,6 +183,16 @@
             </StackPanel>
           </DockPanel>
           <StackPanel x:Name="SceneList" />
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Never close" FontSize="15" FontWeight="SemiBold" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,12" TextWrapping="Wrap"
+                         Text="Scenes set to close other apps leave these open." />
+              <WrapPanel x:Name="KeepOpenList" Margin="0,0,0,6" />
+              <TextBlock Text="ADD AN OPEN APP" Style="{StaticResource MutedText}" FontSize="11" Margin="0,10,0,6" />
+              <WrapPanel x:Name="KeepOpenAdd" />
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- ============ Settings ============ -->

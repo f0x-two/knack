@@ -84,6 +84,7 @@ internal sealed class Scenes : IDisposable
     /// <summary>Snap every app in the scene into its zone, starting the ones that aren't running.</summary>
     public static (int Moved, int Started, List<string> Failed) Run(Scene scene)
     {
+        if (scene.CloseOthers) CloseOthers(scene);
         var open = AppHomes.OpenWindows();
         int moved = 0, started = 0;
         var failed = new List<string>();
@@ -100,6 +101,27 @@ internal sealed class Scenes : IDisposable
             else failed.Add(item.Name);
         }
         return (moved, started, failed);
+    }
+
+    /// <summary>
+    /// Ask every normal app window that isn't in the scene (or on the never-close list) to close, the same way its
+    /// close button would, so apps with unsaved work still ask first. Fullscreen games and shell windows aren't
+    /// touched (<see cref="AppHomes.OpenWindows"/> skips them). Returns the app names asked to close.
+    /// </summary>
+    /// <param name="onlyApp">Tests only: really close just this app; every other match is only listed.</param>
+    public static List<string> CloseOthers(Scene scene, bool test = false, string? onlyApp = null)
+    {
+        var keep = new HashSet<string>(scene.Apps.Select(a => a.App), StringComparer.OrdinalIgnoreCase);
+        keep.UnionWith(SettingsStore.Current.KeepOpen);
+        var closed = new List<string>();
+        foreach (var w in AppHomes.OpenWindows())
+        {
+            if (keep.Contains(w.App)) continue;
+            if (!test || string.Equals(w.App, onlyApp, StringComparison.OrdinalIgnoreCase))
+                Native.PostMessage(w.Hwnd, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            if (!closed.Contains(w.Name)) closed.Add(w.Name);
+        }
+        return closed;
     }
 
     /// <summary>Start an app from its exe path, coping with Store apps and apps that move folders when they update.</summary>

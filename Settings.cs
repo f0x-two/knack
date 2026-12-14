@@ -28,6 +28,8 @@ public sealed class AppSettings
     /// <summary>Shortcut id → keys, only for the ones the user changed (see <see cref="Knack.Shortcuts"/>).</summary>
     public Dictionary<string, KeyBinding> Shortcuts { get; set; } = new();
     public List<Scene> Scenes { get; set; } = new();
+    /// <summary>App names (exe without .exe) a scene never closes, even with "close other apps" on.</summary>
+    public List<string> KeepOpen { get; set; } = new() { "WindowsTerminal" };
 }
 
 /// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>
@@ -36,6 +38,8 @@ public sealed class Scene
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public string Name { get; set; } = "Scene";
     public List<AppHome> Apps { get; set; } = new();
+    /// <summary>Running the scene asks every other app window to close (the normal way, so unsaved work still asks).</summary>
+    public bool CloseOthers { get; set; }
 }
 
 /// <summary>An app's home: the zone (or stretch of zones) its windows go to when they open.</summary>

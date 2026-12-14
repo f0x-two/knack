@@ -62,7 +62,8 @@ public static class Native
 
     public const int SW_RESTORE = 9;
     public const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_WIN = 0x8, MOD_NOREPEAT = 0x4000;
-    public const int WM_HOTKEY = 0x0312;
+    public const int WM_HOTKEY = 0x0312, WM_CLOSE = 0x0010;
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
     public const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_UP = 0x26, VK_DOWN = 0x28;
     public const uint GA_ROOT = 2;
 
