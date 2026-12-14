@@ -293,7 +293,7 @@ public partial class App : Application
             }
             scenes.Visible = scenes.DropDownItems.Count > 0;
         };
-        menu.Items.Add(new Forms.ToolStripMenuItem("Check for updates", null, async (_, _) => await Updater.CheckAsync(manual: true)));
+        menu.Items.Add(new Forms.ToolStripMenuItem("Update now", null, async (_, _) => await Updater.UpdateNowAsync()));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem("Quit", null, (_, _) => Quit()));
         tray.ContextMenuStrip = menu;
@@ -340,6 +340,9 @@ public partial class App : Application
         catch { }
         return Drawing.SystemIcons.Application;
     }
+
+    /// <summary>A small Windows notification from the tray icon.</summary>
+    public void Notify(string title, string text) => tray?.ShowBalloonTip(4000, title, text, Forms.ToolTipIcon.None);
 
     public void ShowTrayHintOnce()
     {

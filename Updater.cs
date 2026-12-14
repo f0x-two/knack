@@ -100,6 +100,20 @@ public static class Updater
         finally { busy = false; }
     }
 
+    /// <summary>
+    /// "Update now" (palette, tray, Settings): check, download and install the latest version straight away, with a
+    /// notification so it's clear something happened. If it installs, Knack restarts and says so itself.
+    /// </summary>
+    public static async Task UpdateNowAsync()
+    {
+        var app = (App)Application.Current;
+        if (busy) { app.Notify("Knack is already updating", Status); return; }
+        app.Notify("Updating Knack", $"Checking for a version newer than {Current.ToString(3)}…");
+        await CheckAsync(manual: true);
+        // Still here means nothing was installed: say why (up to date, offline, …).
+        app.Notify(Status.StartsWith("Up to date") ? $"Knack {Current.ToString(3)} is the latest" : "Knack didn't update", Status);
+    }
+
     /// <summary>Install now if Knack isn't in use (window closed, no drag), or when asked to.</summary>
     public static void TryApply(bool force)
     {

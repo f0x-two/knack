@@ -255,7 +255,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                   <Button x:Name="InstallUpdateButton" Content="Install now" Style="{StaticResource AccentButton}" Click="InstallUpdate_Click"
                           Margin="0,0,8,0" Visibility="Collapsed" />
-                  <Button Content="Check now" Click="CheckUpdates_Click" />
+                  <Button Content="Update now" Click="CheckUpdates_Click" ToolTip="Check for the latest version and install it right away" />
                 </StackPanel>
                 <StackPanel>
                   <TextBlock Text="Updates" Style="{StaticResource H2}" />

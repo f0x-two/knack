@@ -56,7 +56,8 @@ internal sealed class Palette : IDisposable
         window.ShowCentered();
     }
 
-    public sealed record Item(string Name, string Hint, string Keys, Action Run);
+    /// <param name="Tags">Extra words the search matches but doesn't show (other ways people might say it).</param>
+    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "");
 
     /// <summary>Every action, in the order shown before anything is typed.</summary>
     public static List<Item> Actions(IntPtr prev)
@@ -122,7 +123,8 @@ internal sealed class Palette : IDisposable
             list.Add(new($"Open Knack: {name}", "Opens the Knack window", "", () => (Application.Current as App)?.OpenPage(p)));
         }
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
-        list.Add(new("Check for updates", "Knack " + Updater.Current.ToString(3), "", () => _ = Updater.CheckAsync(manual: true)));
+        list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), "", () => _ = Updater.UpdateNowAsync(),
+            "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
         return list;
     }
@@ -133,7 +135,7 @@ internal sealed class Palette : IDisposable
         var words = query.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return all;
         return all
-            .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint).ToLowerInvariant(), name: it.Name.ToLowerInvariant()))
+            .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint + " " + it.Tags).ToLowerInvariant(), name: it.Name.ToLowerInvariant()))
             .Where(x => words.All(w => x.text.Contains(w) || Initials(x.name).Contains(w)))
             .OrderBy(x => x.name.StartsWith(words[0]) ? 0
                         : x.name.Split(' ').Any(t => t.TrimStart('"').StartsWith(words[0])) ? 1

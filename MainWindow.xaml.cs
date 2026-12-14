@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         if (Updater.ReadyVersion != null) InstallUpdateButton.Content = $"Install {Updater.ReadyVersion}";
     }
 
-    async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await Updater.CheckAsync(manual: false);
+    async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await Updater.UpdateNowAsync();
 
     void InstallUpdate_Click(object sender, RoutedEventArgs e) => Updater.TryApply(force: true);
 
