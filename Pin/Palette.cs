@@ -84,9 +84,11 @@ internal sealed class Palette : IDisposable
     /// <see cref="NoPin"/> marks rows that can't be pinned (placeholders).</param>
     /// <param name="Saved">For files and emoji: how to save the row as a favourite.</param>
     /// <param name="Confirm">Needs Enter twice: the row shows this text after the first.</param>
+    /// <param name="Share">Draws a thin bar under the row: how much of the whole it is (folder sizes, drive fullness).</param>
+    /// <param name="Extra">Draws something under the row (Boost's CPU and memory bars and graphs). Called on the UI thread.</param>
     /// <param name="Stay">Run without closing the palette, then refresh the list (toggles, closing apps in Boost…).</param>
     public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null,
-        Action? Alt = null, string Id = "", Favourite? Saved = null, string? Confirm = null, bool Stay = false);
+        Action? Alt = null, string Id = "", Favourite? Saved = null, string? Confirm = null, bool Stay = false, double Share = -1, Func<FrameworkElement>? Extra = null);
 
     public const string NoPin = "-";
 
@@ -234,6 +236,10 @@ internal sealed class Palette : IDisposable
             "startup boot start with windows slow startup autostart launch at login cleaner", Fill: "startup "));
         list.Add(new("Space finder: what's filling your drives", "Biggest folders first · go in, open in Explorer, recycle", "", () => { },
             "space disk drive storage full free up big large folders size cleanup", Fill: "space "));
+        list.Add(new("Live graphs: what's hogging your PC", "CPU and memory by app over the last few minutes", "", () => BoostGraphs.Open(),
+            "graphs chart hog hogging resource monitor cpu memory ram usage performance", Id: "boostgraphs"));
+        list.Add(new("Space map: your drive as boxes", "Like WinDirStat · every folder sized by what it holds · click to go in", "", () => SpaceMap.Open(null),
+            "windirstat treemap map space disk usage visual wiztree spacesniffer", Id: "spacemap"));
 
         list.Add(new("Put every app back in its home", "App homes", K("home"), () => AppHomes.PutAllHome()));
         list.Add(new("Unpin and unfade all windows", "Pin & fade", "", () => App.Pin?.ResetAll()));
@@ -327,13 +333,17 @@ internal sealed class Palette : IDisposable
 
 internal sealed class PaletteWindow : Window
 {
-    const int MaxShown = 9;
+    /// <summary>Rows built at most (the list scrolls; about nine fit before it does).</summary>
+    const int MaxShown = 80;
+    const double ListHeight = 470;
     readonly IntPtr prev;
     readonly List<Palette.Item> all;
     List<Palette.Item> shown;
     int selected;
     readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(16, 13, 16, 13), Tag = "Search actions, windows, apps or the web…" };
     readonly StackPanel rows = new();
+    readonly ScrollViewer scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = ListHeight, Focusable = false };
+    readonly List<Border> rowViews = new();
     readonly TextBlock empty = new() { Text = "Nothing matches.", Margin = new Thickness(14, 10, 14, 6), Visibility = Visibility.Collapsed };
     readonly TextBlock footer = new() { FontSize = 11, Margin = new Thickness(14, 8, 14, 2) };
     bool running, closing;
@@ -363,8 +373,9 @@ internal sealed class PaletteWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
-            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty, footer } } } },
+            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { scroller, empty, footer } } } },
         };
+        scroller.Content = rows;
 
         box.TextChanged += (_, _) => Requery();
         PreviewKeyDown += OnKey;
@@ -435,6 +446,7 @@ internal sealed class PaletteWindow : Window
             selected = keepSelection ? Math.Clamp(selected, 0, Math.Max(0, Math.Min(shown.Count, MaxShown) - 1)) : 0;
         }
         confirming = null;
+        if (!keepSelection) scroller.ScrollToTop();
         Render();
         if (src == null) return;
         var cts = sourceRun = new System.Threading.CancellationTokenSource();
@@ -476,6 +488,8 @@ internal sealed class PaletteWindow : Window
             case Key.Down: Move(+1); e.Handled = true; break;
             case Key.Up: Move(-1); e.Handled = true; break;
             case Key.Tab: Move(Keyboard.Modifiers == ModifierKeys.Shift ? -1 : +1); e.Handled = true; break;
+            case Key.PageDown: Move(+8, wrap: false); e.Handled = true; break;
+            case Key.PageUp: Move(-8, wrap: false); e.Handled = true; break;
             case Key.Enter: RunSelected(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)); e.Handled = true; break;
         }
     }
@@ -496,13 +510,23 @@ internal sealed class PaletteWindow : Window
         Render();
     }
 
-    void Move(int d)
+    void Move(int d, bool wrap = true)
     {
         confirming = null;
         int n = Math.Min(shown.Count, MaxShown);
         if (n == 0) return;
-        selected = ((selected + d) % n + n) % n;
-        Render();
+        selected = wrap ? ((selected + d) % n + n) % n : Math.Clamp(selected + d, 0, n - 1);
+        Render(reveal: true);
+    }
+
+    /// <summary>The mouse moved onto a row: light it without rebuilding the list (that would fight the scroll wheel).</summary>
+    void Highlight(int index)
+    {
+        if (selected == index) return;
+        if (confirming != null) { selected = index; Render(); return; } // the "press Enter again" text goes back to the hint
+        selected = index;
+        var accentSoft = (Brush)Application.Current.FindResource("AccentSoft");
+        for (int i = 0; i < rowViews.Count; i++) rowViews[i].Background = i == selected ? accentSoft : Brushes.Transparent;
     }
 
     void RunSelected(bool alt = false)
@@ -540,9 +564,10 @@ internal sealed class PaletteWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
 
-    void Render()
+    void Render(bool reveal = false)
     {
         rows.Children.Clear();
+        rowViews.Clear();
         empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var accentSoft = (Brush)Application.Current.FindResource("AccentSoft");
         var accent = (Brush)Application.Current.FindResource("Accent");
@@ -569,6 +594,8 @@ internal sealed class PaletteWindow : Window
                                     Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible },
                 },
             };
+            if (item.Share >= 0) { var bar = Charts.Bar(item.Share, accent); bar.Margin = new Thickness(0, 5, 0, 1); text.Children.Add(bar); }
+            if (item.Extra != null) { try { text.Children.Add(item.Extra()); } catch { } }
             var row = new Border
             {
                 CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Cursor = Cursors.Hand,
@@ -576,10 +603,16 @@ internal sealed class PaletteWindow : Window
                 Child = new DockPanel { Children = { keys, star, text } },
             };
             int index = i;
-            row.MouseEnter += (_, _) => { if (selected != index) { selected = index; Render(); } };
+            row.MouseEnter += (_, _) => Highlight(index);
             row.MouseLeftButtonUp += (_, _) => Run(item);
             row.MouseRightButtonUp += (_, e) => { e.Handled = true; TogglePin(index); };
             rows.Children.Add(row);
+            rowViews.Add(row);
+        }
+        if (reveal && selected < rowViews.Count)
+        {
+            var target = rowViews[selected];
+            Dispatcher.BeginInvoke(() => target.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 }

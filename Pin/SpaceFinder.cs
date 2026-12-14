@@ -78,6 +78,9 @@ internal static class SpaceFinder
         return total;
     }
 
+    /// <summary>A size measured elsewhere (the Space map), so the palette shows it at once.</summary>
+    internal static void Remember(string dir, long bytes) => cache[dir] = new Measured(bytes, DateTime.Now);
+
     static void Fill(string q, Action<List<Palette.Item>> push, CancellationToken cancel)
     {
         if (q.Length == 0) { push(Drives()); return; }
@@ -130,6 +133,7 @@ internal static class SpaceFinder
         {
             Palette.Info(done ? $"{dir} · {Size(total)}" : $"{dir} · measuring {measured} of {subs.Count} folders… {Size(total)} so far",
                 "Enter goes into a folder · Ctrl+Enter opens it in File Explorer"),
+            new Palette.Item("Show it as a map", "Like WinDirStat: every folder a box, sized by what it holds", "", () => SpaceMap.Open(dir), Id: Palette.NoPin),
         };
         var parent = Path.GetDirectoryName(dir.TrimEnd('\\'));
         if (dir.TrimEnd('\\').Length > 2)
@@ -137,14 +141,15 @@ internal static class SpaceFinder
         var entries = subs.Select(s => (Path: s, Folder: true, Bytes: sizes.TryGetValue(s, out var b) ? b : -1L))
             .Concat(files.Select(f => (Path: f.FullName, Folder: false, Bytes: f.Length)))
             .OrderByDescending(x => x.Bytes).ToList();
-        foreach (var x in entries.Take(30))
+        foreach (var x in entries.Take(80))
         {
             string pct = total > 0 && x.Bytes > 0 ? $" · {100.0 * x.Bytes / total:0}%" : "";
             string size = x.Bytes < 0 ? "measuring…" : Size(x.Bytes);
+            double share = total > 0 && x.Bytes > 0 ? (double)x.Bytes / total : 0;
             var path = x.Path;
             rows.Add(x.Folder
-                ? new Palette.Item(Path.GetFileName(path), $"Folder · {size}{pct}", "", () => { }, Fill: "space " + path, Alt: () => OpenFolder(path), Id: Palette.NoPin)
-                : new Palette.Item(Path.GetFileName(path), $"File · {size}{pct} · Enter shows it", "", () => FileSearch.ShowInFolder(path), Id: Palette.NoPin));
+                ? new Palette.Item(Path.GetFileName(path), $"Folder · {size}{pct}", "", () => { }, Fill: "space " + path, Alt: () => OpenFolder(path), Id: Palette.NoPin, Share: share)
+                : new Palette.Item(Path.GetFileName(path), $"File · {size}{pct} · Enter shows it", "", () => FileSearch.ShowInFolder(path), Id: Palette.NoPin, Share: share));
         }
         if (CanRecycle(dir))
             rows.Add(new Palette.Item($"Move {Path.GetFileName(dir.TrimEnd('\\'))} to the Recycle Bin", $"{Size(total)} · {dir} · Enter twice", "", () => RecycleInBackground(dir),
@@ -167,8 +172,9 @@ internal static class SpaceFinder
             int pct = d.Size > 0 ? (int)(100 * used / d.Size) : 0;
             var label = d.Label.Length > 0 ? d.Label : "Local disk";
             rows.Add(new Palette.Item($"{d.Name.TrimEnd('\\')} {label}", $"{Size(d.Free)} free of {Size(d.Size)} · {pct}% full{(pct >= 90 ? " · nearly full" : "")} · Enter measures it",
-                "", () => { }, Fill: "space " + d.Name, Alt: () => OpenFolder(d.Name), Id: Palette.NoPin));
+                "", () => { }, Fill: "space " + d.Name, Alt: () => OpenFolder(d.Name), Id: Palette.NoPin, Share: d.Size > 0 ? (double)used / d.Size : 0));
         }
+        rows.Add(new Palette.Item("Space map: a drive as boxes", "Like WinDirStat · click a box to go in, right-click opens it in File Explorer", "", () => SpaceMap.Open(null), Id: Palette.NoPin));
         rows.Add(new Palette.Item("Run Disk Cleanup", "Windows' own cleaner: temp files, old updates, thumbnails", "", () => Start("cleanmgr.exe"), Id: Palette.NoPin));
         rows.Add(new Palette.Item("Storage settings", "Storage Sense and what Windows thinks is using space", "", () => Start("ms-settings:storagesense"), Id: Palette.NoPin));
         return rows;

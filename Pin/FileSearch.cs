@@ -23,7 +23,7 @@ namespace Knack.Tools;
 internal static class FileSearch
 {
     public const string Prefix = "f";
-    const int MaxResults = 9;
+    const int MaxResults = 30;
 
     public sealed record Hit(string Path, bool Folder, DateTime Modified);
 

@@ -13,7 +13,7 @@ namespace Knack.Tools;
 /// </summary>
 internal static class Emoji
 {
-    const int MaxResults = 9;
+    const int MaxResults = 40;
 
     /// <summary>Each line: the character(s), then words to find it by (the first word is its name).</summary>
     const string EmojiTable = """

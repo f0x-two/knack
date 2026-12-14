@@ -39,7 +39,7 @@ internal static class AppStore
         catch (Win32Exception) { return NoWinget(); }
         catch (OperationCanceledException) { return new(); }
         if (found.Count == 0) return new() { Palette.Info($"No apps called \"{q}\"", "Try another name, or the company's name") };
-        return found.Take(9).Select(p => new Palette.Item(p.Name, $"{p.Id} · {p.Version} · Enter twice installs it", "", () => Install(p, false),
+        return found.Take(30).Select(p => new Palette.Item(p.Name, $"{p.Id} · {p.Version} · Enter twice installs it", "", () => Install(p, false),
             "app install", Id: Palette.NoPin, Confirm: $"Press Enter again to install {p.Name}")).ToList();
     }
 

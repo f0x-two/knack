@@ -115,6 +115,15 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Tests only: the Space map's scan of a real folder (reads sizes, changes nothing) and the box layout maths.
+        int tmap = Array.FindIndex(e.Args, a => a.Equals("--test-spacemap", StringComparison.OrdinalIgnoreCase));
+        if (tmap >= 0 && tmap + 2 < e.Args.Length)
+        {
+            try { Tools.SpaceMapTest.Run(e.Args[tmap + 1], e.Args[tmap + 2]); }
+            catch (Exception x) { System.IO.File.WriteAllText(e.Args[tmap + 1], "CRASHED " + x); }
+            Shutdown();
+            return;
+        }
         int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
         if (tfiles >= 0 && tfiles + 1 < e.Args.Length)
         {

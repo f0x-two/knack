@@ -19,7 +19,7 @@ internal static class Boost
     public static readonly Palette.Source Source = new(t => Palette.After(t, "boost") is "" ? "" : null, _ => "Looking at what's running…",
         Fill, Live: true);
 
-    const int Shown = 8;
+    const int Shown = 25;
 
     /// <summary>Never closed from here: Windows itself (closing these logs you out or crashes the PC) and Knack.</summary>
     static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
@@ -113,18 +113,57 @@ internal static class Boost
         var startup = StartupRow();
         var before = Take();
         string[]? order = null;
-        push(Rows(before, null, power, startup, ref order));
+        var history = new History();
+        push(Rows(before, null, power, startup, ref order, history));
         while (!cancel.WaitHandle.WaitOne(1500))
         {
             var now = Take();
-            push(Rows(now, before, power, startup, ref order));
+            push(Rows(now, before, power, startup, ref order, history));
             before = now;
         }
     }
 
+    /// <summary>The last minute or so of total CPU and memory, for the sparklines on the top row.</summary>
+    sealed class History
+    {
+        public readonly List<double> Cpu = new(), Mem = new();
+        public void Add(double cpu, double mem)
+        {
+            if (cpu >= 0) Cpu.Add(cpu);
+            Mem.Add(mem);
+            if (Cpu.Count > 40) Cpu.RemoveAt(0);
+            if (Mem.Count > 40) Mem.RemoveAt(0);
+        }
+    }
+
+    /// <summary>One reading of the whole PC: total CPU and memory, and every app (its processes added up).</summary>
+    internal sealed record Reading(double Cpu, double MemPct, long MemUsed, long MemTotal, List<Group> Apps, int Processes);
+
+    /// <summary>Takes readings one after another (CPU use is worked out between two readings). For the graph window.</summary>
+    internal sealed class Sampler
+    {
+        Snapshot? before;
+        public Reading Next()
+        {
+            var now = Take();
+            var groups = Groups(now, before).Where(g => !g.Name.Equals("Idle", StringComparison.OrdinalIgnoreCase)).ToList();
+            var (load, used, total) = Memory();
+            var r = new Reading(TotalCpu(now, before), load, used, total, groups, now.Procs.Count);
+            before = now;
+            return r;
+        }
+    }
+
+    static (double Load, long Used, long Total) Memory()
+    {
+        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        GlobalMemoryStatusEx(ref mem);
+        return (mem.dwMemoryLoad, (long)(mem.ullTotalPhys - mem.ullAvailPhys), (long)mem.ullTotalPhys);
+    }
+
     /// <param name="order">Which apps are listed, fixed after the first CPU reading so rows don't jump about under
     /// the selection while the numbers update.</param>
-    static List<Palette.Item> Rows(Snapshot now, Snapshot? before, Palette.Item power, Palette.Item? startup, ref string[]? order)
+    static List<Palette.Item> Rows(Snapshot now, Snapshot? before, Palette.Item power, Palette.Item? startup, ref string[]? order, History history)
     {
         var groups = Groups(now, before).Where(g => !Protected.Contains(g.Name)).ToList();
         if (order == null)
@@ -139,12 +178,16 @@ internal static class Boost
         GlobalMemoryStatusEx(ref mem);
         long used = (long)(mem.ullTotalPhys - mem.ullAvailPhys);
         double cpu = TotalCpu(now, before);
+        history.Add(cpu, mem.dwMemoryLoad);
+        double[] cpuLine = history.Cpu.ToArray(), memLine = history.Mem.ToArray();
         var rows = new List<Palette.Item>
         {
             Palette.Info($"CPU {(cpu < 0 ? "…" : $"{cpu:0}%")} · memory {mem.dwMemoryLoad}% ({SpaceFinder.Size(used)} of {SpaceFinder.Size((long)mem.ullTotalPhys)})",
-                $"{now.Procs.Count} processes · the apps using the most are below · Enter closes one, Ctrl+Enter force quits"),
+                $"{now.Procs.Count} processes · the apps using the most are below · Enter closes one, Ctrl+Enter force quits") with { Extra = () => Lines(cpuLine, memLine) },
+            GraphsRow,
         };
-        rows.AddRange(groups.Select(AppRow));
+        long totalRam = (long)mem.ullTotalPhys;
+        rows.AddRange(groups.Select(g => AppRow(g, totalRam)));
         rows.Add(power);
         if (startup != null) rows.Add(startup);
         rows.Add(new Palette.Item("Restart Windows Explorer", "Fixes a stuck taskbar, Start menu or File Explorer · your apps stay open", "", RestartExplorer,
@@ -152,7 +195,27 @@ internal static class Boost
         return rows;
     }
 
-    static Palette.Item AppRow(Group g)
+    static readonly Palette.Item GraphsRow = new("Show live graphs", "What's hogging the CPU and memory, over the last few minutes", "", () => BoostGraphs.Open(),
+        "graphs chart task manager resource monitor hog", Id: Palette.NoPin);
+
+    /// <summary>CPU and memory over the last minute, side by side under the top row.</summary>
+    static System.Windows.FrameworkElement Lines(double[] cpu, double[] mem)
+    {
+        var muted = (System.Windows.Media.Brush)System.Windows.Application.Current.FindResource("Muted");
+        System.Windows.FrameworkElement One(string label, double[] v, System.Windows.Media.Color c) => new System.Windows.Controls.StackPanel
+        {
+            Margin = new System.Windows.Thickness(0, 0, 14, 0),
+            Children = { new System.Windows.Controls.TextBlock { Text = label, FontSize = 10, Foreground = muted, Margin = new System.Windows.Thickness(0, 0, 0, 2) },
+                         Charts.Sparkline(v, 250, 30, c) },
+        };
+        return new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new System.Windows.Thickness(0, 6, 0, 2),
+            Children = { One("CPU, last minute", cpu, Charts.Series[0]), One("Memory, last minute", mem, Charts.Series[1]) },
+        };
+    }
+
+    static Palette.Item AppRow(Group g, long totalRam)
     {
         bool windows = HasWindows(g.Pids);
         string cpu = g.CpuPct >= 0.5 ? $"{g.CpuPct:0}% CPU" : "idle";
@@ -160,8 +223,11 @@ internal static class Boost
         string how = windows ? "" : " · no windows (background) · Ctrl+Enter force quits";
         return new Palette.Item(g.Label, $"{cpu} · {SpaceFinder.Size(g.Ram)} memory{count}{how}", "",
             () => { if (windows) CloseNicely(g.Pids); else Palette.Tell($"{g.Label} has no windows to close", "Ctrl+Enter force quits it"); },
-            Id: Palette.NoPin, Stay: true, Alt: () => Kill(g));
+            Id: Palette.NoPin, Stay: true, Alt: () => Kill(g), Extra: () => AppBars(g, totalRam));
     }
+
+    static System.Windows.FrameworkElement AppBars(Group g, long totalRam) =>
+        Charts.TwoBars("CPU", g.CpuPct / 100, Charts.Series[0], "RAM", totalRam > 0 ? (double)g.Ram / totalRam : 0, Charts.Series[1]);
 
     // ---- closing ----
 
@@ -286,7 +352,9 @@ internal static class Boost
 
     static List<Palette.Item> DemoRows()
     {
-        var rows = new List<Palette.Item> { Palette.Info("CPU 23% · memory 61% (19.5 GB of 32.0 GB)", "214 processes · the apps using the most are below · Enter closes one, Ctrl+Enter force quits") };
+        double[] cpuLine = { 12, 18, 15, 22, 31, 27, 19, 24, 41, 36, 28, 23, 20, 26, 23 }, memLine = { 58, 58, 59, 60, 60, 61, 61, 61, 62, 61, 61, 61, 61, 61, 61 };
+        var rows = new List<Palette.Item> { Palette.Info("CPU 23% · memory 61% (19.5 GB of 32.0 GB)", "214 processes · the apps using the most are below · Enter closes one, Ctrl+Enter force quits")
+            with { Extra = () => Lines(cpuLine, memLine) }, GraphsRow };
         rows.AddRange(new[]
         {
             new Group("chrome", "Google Chrome", 9, 3L << 30, 24, Array.Empty<int>()),
@@ -294,7 +362,7 @@ internal static class Boost
             new Group("Spotify", "Spotify", 1, 450L << 20, 5, Array.Empty<int>()),
             new Group("OneDrive", "Microsoft OneDrive", 0, 120L << 20, 1, Array.Empty<int>()),
         }.Select(g => new Palette.Item(g.Label, $"{(g.CpuPct >= 0.5 ? $"{g.CpuPct:0}% CPU" : "idle")} · {SpaceFinder.Size(g.Ram)} memory{(g.Count > 1 ? $" · {g.Count} processes" : "")}",
-            "", () => { }, Id: Palette.NoPin, Stay: true)));
+            "", () => { }, Id: Palette.NoPin, Stay: true, Extra: () => AppBars(g, 32L << 30))));
         rows.Add(new Palette.Item("Turn Boost on", "Power plan: Balanced now · Enter switches to High performance (uses more power) · Enter again later goes back", "", () => { }, Id: Palette.NoPin, Stay: true));
         rows.Add(new Palette.Item("Speed up startup", "4 apps start with Windows · turn off the ones you don't need", "", () => { }, Fill: "startup ", Id: Palette.NoPin));
         return rows;

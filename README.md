@@ -65,7 +65,7 @@ pinned windows stay bright, and clicks go straight through. Set how dark on the 
 ### Quick palette (v0.7)
 
 `Ctrl + Win + Alt + Space` opens a search box with every Knack action: scenes, zones, pin, Spotlight, settings.
-Type a few letters and press Enter.
+Type a few letters and press Enter. Long lists scroll (mouse wheel, arrow keys, Page Up / Page Down).
 
 It also finds your **open windows** (type part of the title or app name to jump to it, even if it's minimized or
 on another screen) and every **installed app** (type `calc`, press Enter, and Calculator opens).
@@ -85,10 +85,16 @@ File Explorer or the file's usual app.
   Task Manager uses, nothing is deleted). Entries for all users need admin, so Knack opens Task Manager for those.
 - **Space finder:** `space` shows your drives; Enter measures one, biggest folders first, filling in as it goes. Enter
   goes into a folder, Ctrl+Enter opens it in File Explorer, and a row moves it to the Recycle Bin (Enter twice; never
-  offered for drives, Windows' folders or your main folders).
+  offered for drives, Windows' folders or your main folders). Each row has a bar showing its share.
+- **Space map (v0.22):** `space map` (or "windirstat") draws a drive as boxes, like WinDirStat: every folder and big
+  file is a box sized by what it holds, three levels deep, coloured by top-level folder. Click a box to go in,
+  right-click opens it in File Explorer, Backspace goes up. It fills in as folders are measured. Read-only.
 - **Boost:** `boost` (or "slow") shows live CPU and memory and the apps using the most. Enter closes an app the normal
   way, Ctrl+Enter force quits it. Also: switch to the High performance power plan and back, and restart Windows Explorer
-  when the taskbar gets stuck. Windows' own processes are never listed.
+  when the taskbar gets stuck. Windows' own processes are never listed. Each app has CPU and RAM bars, and the top row
+  shows the last minute as small graphs.
+- **Live graphs (v0.22):** "graphs" (or "Show live graphs" in Boost) opens a window with CPU and memory over the last
+  few minutes, stacked by app so the hogs stand out, and ranked bars of what's using the most right now.
 - **Settings jumps:** type `bluetooth`, `display`, `default apps`, `mic`, `env`, `device manager`… and Enter opens that
   exact page of Windows Settings, or the classic tool (about 100 of them).
 
