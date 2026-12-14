@@ -25,6 +25,7 @@ public partial class App : Application
     internal static Tools.PinTool? Pin { get; private set; }
     internal static Scenes? SceneKeys { get; private set; }
     internal static Tools.Spotlight? Spot { get; private set; }
+    internal static Tools.Palette? Palette { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -124,6 +125,7 @@ public partial class App : Application
         Pin = new Tools.PinTool();
         SceneKeys = new Scenes();
         Spot = new Tools.Spotlight();
+        Palette = new Tools.Palette();
         SetUpTray();
         Updater.Start();
 
@@ -150,6 +152,13 @@ public partial class App : Application
         try { mutex?.ReleaseMutex(); } catch { }
         mutex?.Dispose();
         mutex = null;
+    }
+
+    /// <summary>Open the Knack window on a page: zones, homes, pin, spotlight, scenes or settings.</summary>
+    public void OpenPage(string page)
+    {
+        ShowWindow();
+        window?.GoTo(page);
     }
 
     void ShowWindow()
@@ -184,6 +193,7 @@ public partial class App : Application
         menu.Items.Add(open);
         menu.Items.Add(pause);
         menu.Items.Add(spot);
+        menu.Items.Add(new Forms.ToolStripMenuItem("Quick palette…", null, (_, _) => Palette?.Open()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
         var scenes = new Forms.ToolStripMenuItem("Scenes");
@@ -264,6 +274,7 @@ public partial class App : Application
         Pin?.Dispose();
         SceneKeys?.Dispose();
         Spot?.Dispose();
+        Palette?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         window?.Close();
         Shutdown();

@@ -39,6 +39,23 @@ internal static class Snapshot
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
         Save(w.SettingsPage, Path.Combine(folder, "settings-page-full.png"));
+
+        // The quick palette, acting on the (off-screen) Knack window, before and after typing.
+        var self = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        var items = Tools.Palette.Actions(self);
+        var lines = new List<string> { "(nothing typed): " + string.Join(" | ", items.ConvertAll(i => i.Name)) };
+        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "xyz" })
+            lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Filter(items, q).ConvertAll(i => i.Name)));
+        File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
+        foreach (var q in new[] { "", "sp" })
+        {
+            var p = new Tools.PaletteWindow(self, items) { ShowActivated = false };
+            p.Show();
+            p.SetQuery(q);
+            p.UpdateLayout();
+            Save((FrameworkElement)p.Content, Path.Combine(folder, $"palette{(q.Length > 0 ? "-" + q : "")}.png"));
+            p.Close();
+        }
         w.Hide();
 
         // The overlay as it would look on a 5120×1440 ultrawide, with zone 2 lit, then zones 1–2 stretched.

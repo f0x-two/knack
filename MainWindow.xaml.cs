@@ -669,7 +669,8 @@ public partial class MainWindow : Window
             string? warn = null;
             var clash = Shortcuts.ClashesWith(a.Id, b).FirstOrDefault();
             if (clash != null) warn = "Same keys as: " + clash.Name;
-            else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true) || (a.Id == "spotlight" && App.Spot?.HotkeyProblem == true)))
+            else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true) || (a.Id == "spotlight" && App.Spot?.HotkeyProblem == true) ||
+                (a.Id == "palette" && App.Palette?.HotkeyProblem == true)))
                 warn = "Another app already uses these keys";
 
             var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -748,6 +749,16 @@ public partial class MainWindow : Window
     }
 
     // ---- settings page ----
+
+    public void GoTo(string page)
+    {
+        var nav = page switch
+        {
+            "homes" => NavHomes, "pin" => NavPin, "spotlight" => NavSpot, "scenes" => NavScenes, "settings" => NavSettings,
+            _ => NavZones,
+        };
+        nav.IsChecked = true;
+    }
 
     void Nav_Checked(object sender, RoutedEventArgs e)
     {

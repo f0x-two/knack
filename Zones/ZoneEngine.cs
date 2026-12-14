@@ -244,7 +244,7 @@ internal sealed class ZoneEngine : IDisposable
     }
 
     /// <summary>Move the window to the next/previous zone, carrying on to the next screen at the end.</summary>
-    static void Cycle(IntPtr hwnd, int dir)
+    public static void Cycle(IntPtr hwnd, int dir)
     {
         int gap = SettingsStore.Current.Gap;
         var all = Screens.All()

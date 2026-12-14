@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Knack.Zones;
+
+namespace Knack.Tools;
+
+/// <summary>
+/// Quick palette: one shortcut (Ctrl+Win+Alt+Space by default) opens a search box with every Knack action.
+/// Type a few letters, Enter runs the top match. Actions on "this window" act on the window that was active
+/// before the palette opened.
+/// </summary>
+internal sealed class Palette : IDisposable
+{
+    const int IdPalette = 1;
+    readonly HwndSource hotkeys;
+    PaletteWindow? window;
+
+    public bool HotkeyProblem { get; private set; }
+
+    public Palette()
+    {
+        var p = new HwndSourceParameters("KnackPalette") { Width = 0, Height = 0, WindowStyle = 0, ParentWindow = new IntPtr(-3) };
+        hotkeys = new HwndSource(p);
+        hotkeys.AddHook(WndProc);
+        SettingsStore.Changed += Apply;
+        Apply();
+    }
+
+    void Apply()
+    {
+        Native.UnregisterHotKey(hotkeys.Handle, IdPalette);
+        HotkeyProblem = false;
+        var b = Shortcuts.Get("palette");
+        if (b.Key != 0 && !Shortcuts.Suspended)
+            HotkeyProblem = !Native.RegisterHotKey(hotkeys.Handle, IdPalette, b.Mods | Native.MOD_NOREPEAT, b.Key);
+    }
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY && wParam.ToInt32() == IdPalette) { handled = true; Open(); }
+        return IntPtr.Zero;
+    }
+
+    public void Open()
+    {
+        if (window is { IsVisible: true }) { window.Close(); return; } // the shortcut again closes it
+        var prev = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
+        window = new PaletteWindow(prev, Actions(prev));
+        window.Closed += (_, _) => window = null;
+        window.ShowCentered();
+    }
+
+    public sealed record Item(string Name, string Hint, string Keys, Action Run);
+
+    /// <summary>Every action, in the order shown before anything is typed.</summary>
+    public static List<Item> Actions(IntPtr prev)
+    {
+        var list = new List<Item>();
+        string K(string id) { var b = Shortcuts.Get(id); return b.Key == 0 ? "" : Shortcuts.Label(b); }
+        bool hasWindow = prev != IntPtr.Zero && Native.IsWindow(prev) &&
+                         Native.ClassOf(prev) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
+        string title = hasWindow ? Native.TitleOf(prev) : "";
+        if (title.Length > 40) title = title[..40] + "…";
+
+        foreach (var sc in SettingsStore.Current.Scenes)
+        {
+            var scene = sc;
+            list.Add(new($"Set up the \"{scene.Name}\" scene", $"{scene.Apps.Count} apps" + (scene.CloseOthers ? ", closes the rest" : ""),
+                K(Scenes.ShortcutId(scene)), () => Scenes.Run(scene)));
+        }
+
+        var spot = App.Spot;
+        if (spot != null)
+            list.Add(new(spot.On ? "Turn Spotlight off" : "Turn Spotlight on", "Dim everything but the active window", K("spotlight"),
+                () => { if (spot.On) spot.TurnOff(); else spot.TurnOn(prev); }));
+
+        if (hasWindow)
+        {
+            var screen = Screens.FromHandle(Native.MonitorFromWindow(prev, Native.MONITOR_DEFAULTTONEAREST));
+            if (screen != null)
+            {
+                int n = Screens.ZoneRects(screen, SettingsStore.LayoutFor(screen), SettingsStore.Current.Gap).Count;
+                for (int i = 0; i < n && i < 9; i++)
+                {
+                    int z = i;
+                    list.Add(new($"Put this window in zone {z + 1}", title, K($"zone{z + 1}"), () => ZoneEngine.SnapToZone(prev, z)));
+                }
+            }
+            list.Add(new("Move this window to the next zone", title, K("next"), () => ZoneEngine.Cycle(prev, +1)));
+            list.Add(new("Move this window to the previous zone", title, K("prev"), () => ZoneEngine.Cycle(prev, -1)));
+            if (App.Pin is { } pin && SettingsStore.Current.PinEnabled)
+                list.Add(new(pin.IsPinned(prev) ? "Unpin this window" : "Pin this window on top", title, K("pin"), () => pin.Toggle(prev)));
+        }
+
+        list.Add(new("Put every app back in its home", "App homes", K("home"), () => AppHomes.PutAllHome()));
+        list.Add(new("Unpin and unfade all windows", "Pin & fade", "", () => App.Pin?.ResetAll()));
+        bool paused = SettingsStore.Current.SnappingPaused;
+        list.Add(new(paused ? "Resume window zones" : "Pause window zones", "Snapping while dragging", "", () =>
+        {
+            SettingsStore.Current.SnappingPaused = !paused;
+            SettingsStore.Save();
+        }));
+
+        foreach (var (page, name) in new[] { ("zones", "Window zones"), ("homes", "App homes"), ("pin", "Pin & fade"),
+                     ("spotlight", "Spotlight"), ("scenes", "Scenes"), ("settings", "Settings") })
+        {
+            var p = page;
+            list.Add(new($"Open Knack: {name}", "Opens the Knack window", "", () => (Application.Current as App)?.OpenPage(p)));
+        }
+        list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
+        list.Add(new("Check for updates", "Knack " + Updater.Current.ToString(3), "", () => _ = Updater.CheckAsync(manual: true)));
+        list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
+        return list;
+    }
+
+    /// <summary>Items matching the search, best first: every word must appear; names starting with it come first.</summary>
+    public static List<Item> Filter(List<Item> all, string query)
+    {
+        var words = query.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return all;
+        return all
+            .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint).ToLowerInvariant(), name: it.Name.ToLowerInvariant()))
+            .Where(x => words.All(w => x.text.Contains(w) || Initials(x.name).Contains(w)))
+            .OrderBy(x => x.name.StartsWith(words[0]) ? 0
+                        : x.name.Split(' ').Any(t => t.TrimStart('"').StartsWith(words[0])) ? 1
+                        : words.All(w => x.name.Contains(w) || Initials(x.name).Contains(w)) ? 2 : 3) // 3: only the hint matched
+            .ThenBy(x => x.i)
+            .Select(x => x.it).ToList();
+    }
+
+    static string Initials(string name) =>
+        new(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => t.TrimStart('"')).Where(t => t.Length > 0).Select(t => t[0]).ToArray());
+
+    public void Dispose()
+    {
+        SettingsStore.Changed -= Apply;
+        Native.UnregisterHotKey(hotkeys.Handle, IdPalette);
+        hotkeys.Dispose();
+        window?.Close();
+    }
+}
+
+internal sealed class PaletteWindow : Window
+{
+    const int MaxShown = 9;
+    readonly IntPtr prev;
+    readonly List<Palette.Item> all;
+    List<Palette.Item> shown;
+    int selected;
+    readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(12, 10, 12, 10) };
+    readonly StackPanel rows = new();
+    readonly TextBlock empty = new() { Text = "Nothing matches.", Margin = new Thickness(14, 10, 14, 6), Visibility = Visibility.Collapsed };
+    bool running;
+
+    public PaletteWindow(IntPtr prev, List<Palette.Item> items)
+    {
+        this.prev = prev;
+        all = items;
+        shown = items;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        Topmost = true;
+        ShowInTaskbar = false;
+        ResizeMode = ResizeMode.NoResize;
+        SizeToContent = SizeToContent.Height;
+        Width = 640;
+        Title = "Knack palette";
+        Left = -32000; Top = -32000;
+        FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
+        empty.Foreground = (Brush)Application.Current.FindResource("Muted");
+        var placeholder = new TextBlock
+        {
+            Text = "Search Knack: scenes, zones, spotlight, pin…", FontSize = 16, IsHitTestVisible = false,
+            Foreground = empty.Foreground, Margin = new Thickness(23, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+        box.TextChanged += (_, _) => placeholder.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        Content = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
+            BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
+            Child = new StackPanel { Children = { new Grid { Children = { box, placeholder } }, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
+        };
+
+        box.TextChanged += (_, _) => { shown = Palette.Filter(all, box.Text); selected = 0; Render(); };
+        PreviewKeyDown += OnKey;
+        Deactivated += (_, _) => { if (!running) Close(); };
+        Render();
+    }
+
+    /// <summary>Show it centred near the top of the screen the user was working on, and take focus.</summary>
+    public void ShowCentered()
+    {
+        Show();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var mon = prev != IntPtr.Zero ? Native.MonitorFromWindow(prev, Native.MONITOR_DEFAULTTONEAREST)
+                                      : Native.MonitorFromPoint(MousePos(), Native.MONITOR_DEFAULTTONEAREST);
+        var info = new Native.MONITORINFOEX { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFOEX>() };
+        if (Native.GetMonitorInfo(mon, ref info))
+        {
+            // Move onto that screen first so WPF picks up its scaling, then centre using the real pixel size.
+            var w = info.rcWork;
+            Native.SetWindowPos(hwnd, IntPtr.Zero, w.Left + w.Width / 3, w.Top + w.Height / 5, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            UpdateLayout();
+            Native.GetWindowRect(hwnd, out var r);
+            Native.SetWindowPos(hwnd, IntPtr.Zero, w.Left + (w.Width - r.Width) / 2, w.Top + w.Height / 5, 0, 0,
+                Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+        }
+        Activate();
+        box.Focus();
+        Keyboard.Focus(box);
+    }
+
+    /// <summary>Snapshots only: type into the search box.</summary>
+    internal void SetQuery(string q) => box.Text = q;
+
+    static Native.POINT MousePos() { Native.GetCursorPos(out var p); return p; }
+
+    void OnKey(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape: Close(); e.Handled = true; break;
+            case Key.Down: Move(+1); e.Handled = true; break;
+            case Key.Up: Move(-1); e.Handled = true; break;
+            case Key.Tab: Move(Keyboard.Modifiers == ModifierKeys.Shift ? -1 : +1); e.Handled = true; break;
+            case Key.Enter: RunSelected(); e.Handled = true; break;
+        }
+    }
+
+    void Move(int d)
+    {
+        int n = Math.Min(shown.Count, MaxShown);
+        if (n == 0) return;
+        selected = ((selected + d) % n + n) % n;
+        Render();
+    }
+
+    void RunSelected()
+    {
+        if (selected >= shown.Count) return;
+        Run(shown[selected]);
+    }
+
+    void Run(Palette.Item item)
+    {
+        running = true;
+        Close();
+        // Hand focus back to the window the user was in, then act.
+        if (prev != IntPtr.Zero && Native.IsWindow(prev)) SetForegroundWindow(prev);
+        Dispatcher.BeginInvoke(() => { try { item.Run(); } catch { } }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    void Render()
+    {
+        rows.Children.Clear();
+        empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var accentSoft = (Brush)Application.Current.FindResource("AccentSoft");
+        var muted = (Brush)Application.Current.FindResource("Muted");
+        for (int i = 0; i < shown.Count && i < MaxShown; i++)
+        {
+            var item = shown[i];
+            var keys = new TextBlock { Text = item.Keys, Foreground = muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            DockPanel.SetDock(keys, Dock.Right);
+            var text = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = item.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = item.Hint, FontSize = 12, Foreground = muted, TextTrimming = TextTrimming.CharacterEllipsis,
+                                    Visibility = item.Hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible },
+                },
+            };
+            var row = new Border
+            {
+                CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Cursor = Cursors.Hand,
+                Background = i == selected ? accentSoft : Brushes.Transparent,
+                Child = new DockPanel { Children = { keys, text } },
+            };
+            int index = i;
+            row.MouseEnter += (_, _) => { if (selected != index) { selected = index; Render(); } };
+            row.MouseLeftButtonUp += (_, _) => Run(item);
+            rows.Children.Add(row);
+        }
+    }
+}
