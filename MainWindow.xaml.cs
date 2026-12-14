@@ -43,6 +43,11 @@ public partial class MainWindow : Window
 
     void InstallUpdate_Click(object sender, RoutedEventArgs e) => Updater.TryApply(force: true);
 
+    void Engine_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id }) { SettingsStore.Current.SearchEngine = id; SettingsStore.Save(); }
+    }
+
     void AutoUpdate_Click(object sender, RoutedEventArgs e)
     {
         SettingsStore.Current.AutoUpdate = AutoUpdateOn.IsChecked == true;
@@ -62,6 +67,8 @@ public partial class MainWindow : Window
         HotkeysOn.IsChecked = s.HotkeysEnabled;
         StartupOn.IsChecked = SettingsStore.StartWithWindows;
         AutoUpdateOn.IsChecked = s.AutoUpdate;
+        foreach (var rb in new[] { EngGoogle, EngBing, EngDdg, EngBrave })
+            rb.IsChecked = (string)rb.Tag == Tools.WebSearch.Engine.Id;
         ShowUpdateStatus();
         HowTo.Text = s.Activation == ZoneActivation.HoldShift
             ? "Drag a window and hold Shift to see the zones, then let go over one. Add Ctrl to stretch across zones."

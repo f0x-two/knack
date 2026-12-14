@@ -35,6 +35,8 @@ public sealed class AppSettings
     /// <summary>Where the music bar was dragged to (screen pixels, top-left). Null = bottom centre of the mouse's screen.</summary>
     public int? MediaX { get; set; }
     public int? MediaY { get; set; }
+    /// <summary>Palette web search engine: google, bing, duckduckgo or brave.</summary>
+    public string SearchEngine { get; set; } = "google";
 }
 
 /// <summary>A saved screen setup: apps and the zones they go in, started and snapped with one shortcut.</summary>

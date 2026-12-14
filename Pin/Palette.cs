@@ -70,7 +70,20 @@ internal sealed class Palette : IDisposable
     /// <param name="SwitchTo">For open windows: the window to bring to the front (instead of going back to the previous one).</param>
     /// <param name="App">For open windows: the app's name, ranked as if it started the name (so "chrome" finds
     /// Chrome's windows before the "open Chrome" app entry).</param>
-    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "");
+    /// <param name="Fill">Instead of running: put this text in the search box (e.g. "yt " to start a YouTube search).</param>
+    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "", string? Fill = null);
+
+    const int MaxShownRows = 9;
+
+    /// <summary>What the palette shows for what's typed: matching actions, windows and apps, plus web search rows.
+    /// "yt cats" puts the YouTube search first; any other text gets a web search as the last visible row.</summary>
+    public static List<Item> Search(List<Item> all, string query)
+    {
+        var results = Filter(all, query);
+        if (WebSearch.PrefixItem(query) is { } site) results.Insert(0, site);
+        else if (WebSearch.AnyItem(query) is { } any) results.Insert(Math.Min(results.Count, MaxShownRows - 1), any);
+        return results;
+    }
 
     /// <summary>Every action, in the order shown before anything is typed.</summary>
     public static List<Item> Actions(IntPtr prev)
@@ -142,6 +155,8 @@ internal sealed class Palette : IDisposable
         list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
+
+        list.AddRange(WebSearch.HelpItems());
 
         if (SettingsStore.Demo) return list; // public screenshots: keep this PC's windows and apps out
 
@@ -230,7 +245,7 @@ internal sealed class PaletteWindow : Window
             Child = new StackPanel { Children = { new Grid { Children = { box, placeholder } }, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
         };
 
-        box.TextChanged += (_, _) => { shown = Palette.Filter(all, box.Text); selected = 0; Render(); };
+        box.TextChanged += (_, _) => { shown = Palette.Search(all, box.Text); selected = 0; Render(); };
         PreviewKeyDown += OnKey;
         // Closing deactivates the window too; calling Close() again mid-close throws and used to crash Knack.
         Closing += (_, _) => closing = true;
@@ -294,6 +309,7 @@ internal sealed class PaletteWindow : Window
 
     void Run(Palette.Item item)
     {
+        if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
         running = true;
         Close();
         // Switching windows: go straight there while Knack still may set the foreground window.

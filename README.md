@@ -64,6 +64,10 @@ Type a few letters and press Enter.
 It also finds your **open windows** (type part of the title or app name to jump to it, even if it's minimized or
 on another screen) and every **installed app** (type `calc`, press Enter, and Calculator opens).
 
+**Web search:** type anything and the last row searches the web for it. Start with a short code and a space to
+search one site: `yt` YouTube, `w` Wikipedia, `r` Reddit, `a` Amazon, `m` Maps, `gh` GitHub, `img` images, `g` your
+search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
+
 ### Media mini-player (v0.9)
 
 `Ctrl + Win + Alt + M` shows a small card next to the mouse with what's playing in any app (Spotify, a browser tab…):

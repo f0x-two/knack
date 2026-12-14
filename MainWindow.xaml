@@ -251,6 +251,19 @@
           </Border>
           <Border Style="{StaticResource Card}">
             <StackPanel>
+              <TextBlock Text="Web search" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
+                         Text="Type anything in the quick palette to search the web. Start with g, yt, w, r, a, m, gh or img and a space to search the web, YouTube, Wikipedia, Reddit, Amazon, Maps, GitHub or images." />
+              <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="EngGoogle" Tag="google" GroupName="eng" Style="{StaticResource Segment}" Content="Google" Click="Engine_Click" />
+                <RadioButton x:Name="EngBing" Tag="bing" GroupName="eng" Style="{StaticResource Segment}" Content="Bing" Click="Engine_Click" />
+                <RadioButton x:Name="EngDdg" Tag="duckduckgo" GroupName="eng" Style="{StaticResource Segment}" Content="DuckDuckGo" Click="Engine_Click" />
+                <RadioButton x:Name="EngBrave" Tag="brave" GroupName="eng" Style="{StaticResource Segment}" Content="Brave" Click="Engine_Click" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
               <DockPanel Margin="0,0,0,12">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                   <Button x:Name="InstallUpdateButton" Content="Install now" Style="{StaticResource AccentButton}" Click="InstallUpdate_Click"

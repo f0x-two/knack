@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Media.Animation;
 using System.IO;
 using System.Windows;
@@ -44,8 +45,8 @@ internal static class Snapshot
         var self = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         var items = Tools.Palette.Actions(self);
         var lines = new List<string> { "(nothing typed): " + string.Join(" | ", items.ConvertAll(i => i.Name)) };
-        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz" })
-            lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Filter(items, q).ConvertAll(i => i.Name)));
+        foreach (var q in new[] { "zone 2", "spot", "pin", "scene", "qk", "set", "upd", "upgrade", "latest", "check", "version", "xyz", "yt lofi beats", "w black holes", "g ", "weather tomorrow", "search", "youtube" })
+            lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Search(items, q).Take(9).Select(i => i.Name + (i.Fill != null ? $" [fills '{i.Fill}']" : ""))));
         File.WriteAllLines(Path.Combine(folder, "palette-search.txt"), lines);
         foreach (var q in new[] { "", "sp" })
         {
