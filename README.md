@@ -61,6 +61,9 @@ pinned windows stay bright, and clicks go straight through. Set how dark on the 
 `Ctrl + Win + Alt + Space` opens a search box with every Knack action: scenes, zones, pin, Spotlight, settings.
 Type a few letters and press Enter.
 
+It also finds your **open windows** (type part of the title or app name to jump to it, even if it's minimized or
+on another screen) and every **installed app** (type `calc`, press Enter, and Calculator opens).
+
 ### Media mini-player (v0.9)
 
 `Ctrl + Win + Alt + M` shows a small card next to the mouse with what's playing in any app (Spotify, a browser tab…):
