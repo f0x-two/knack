@@ -127,6 +127,36 @@ public partial class App : Application
         menu.Items.Add(new Forms.ToolStripMenuItem("Quit", null, (_, _) => Quit()));
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
+        _ = PromoteTrayIconAsync();
+    }
+
+    /// <summary>
+    /// Windows 11 hides new tray icons in the ^ overflow. Show Knack's on the taskbar the first time, unless the user
+    /// has already chosen (IsPromoted set to 0 in Settings → Personalisation → Taskbar is left alone).
+    /// Windows creates the entry a moment after the icon first appears, so look for it for a little while.
+    /// </summary>
+    static async System.Threading.Tasks.Task PromoteTrayIconAsync()
+    {
+        var exe = Environment.ProcessPath;
+        if (exe == null) return;
+        for (int i = 0; i < 10; i++)
+        {
+            await System.Threading.Tasks.Task.Delay(3000);
+            try
+            {
+                using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
+                if (root == null) return;
+                foreach (var name in root.GetSubKeyNames())
+                {
+                    using var key = root.OpenSubKey(name, writable: true);
+                    if (key?.GetValue("ExecutablePath") is not string path ||
+                        !string.Equals(path, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (key.GetValue("IsPromoted") == null) key.SetValue("IsPromoted", 1, Microsoft.Win32.RegistryValueKind.DWord);
+                    return;
+                }
+            }
+            catch { return; }
+        }
     }
 
     static Drawing.Icon LoadIcon()
