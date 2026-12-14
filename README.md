@@ -78,6 +78,10 @@ search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
 File Explorer or the file's usual app.
 
+**Windows key (v0.18):** turn on *Settings → Palette search → The Windows key opens the palette* and a tap of the
+Windows key on its own opens the palette instead of Start. Win + another key (Win+E, Win+L, Win+Shift+S…) works as
+usual, Ctrl+Esc still opens Start, and so does the palette's "Open the Start menu" row.
+
 **File search (v0.17):** type `f`, a space and part of a file name: `f budget`. Results come from the Windows search
 index, so they show up as you type. Enter opens the file, Ctrl+Enter shows it in its folder. `f` and a space on its own
 lists your **recent files**. The index covers your user folders; add other drives in Windows' Indexing Options (Settings

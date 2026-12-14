@@ -28,6 +28,7 @@ public partial class App : Application
     internal static Tools.Palette? Palette { get; private set; }
     internal static Tools.MediaPlayer? Media { get; private set; }
     internal static Tools.MiniViews? Mini { get; private set; }
+    internal static Tools.WinKey? WinKey { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -109,6 +110,34 @@ public partial class App : Application
                 lines.AddRange(hits.Take(5).Select(h => $"   {(h.Folder ? "[dir] " : "")}{h.Path} | {h.Modified:g}"));
             }
             System.IO.File.WriteAllLines(e.Args[tfiles + 1], lines);
+            Shutdown();
+            return;
+        }
+        // Tests only: the lone-Windows-key-tap logic, fed fake key events (no keys are pressed or sent).
+        int twk = Array.FindIndex(e.Args, a => a.Equals("--test-winkey", StringComparison.OrdinalIgnoreCase));
+        if (twk >= 0 && twk + 1 < e.Args.Length)
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            (string Name, (uint vk, bool down, bool inj, bool mods)[] Keys, bool Expect)[] cases =
+            {
+                ("lone tap", new[] { (0x5Bu, true, false, false), (0x5Bu, false, false, false) }, true),
+                ("right Win tap", new[] { (0x5Cu, true, false, false), (0x5Cu, false, false, false) }, true),
+                ("held with autorepeat", new[] { (0x5Bu, true, false, false), (0x5Bu, true, false, false), (0x5Bu, true, false, false), (0x5Bu, false, false, false) }, true),
+                ("Win+E", new[] { (0x5Bu, true, false, false), (0x45u, true, false, false), (0x45u, false, false, false), (0x5Bu, false, false, false) }, false),
+                ("Win+Shift+S", new[] { (0x5Bu, true, false, false), (0xA0u, true, false, true), (0x53u, true, false, true), (0x53u, false, false, true), (0xA0u, false, false, true), (0x5Bu, false, false, false) }, false),
+                ("Ctrl held then Win", new[] { (0x5Bu, true, false, true), (0x5Bu, false, false, true) }, false),
+                ("Ctrl+Win+Alt+Space", new[] { (0xA2u, true, false, true), (0x5Bu, true, false, true), (0x20u, true, false, true), (0x20u, false, false, true), (0x5Bu, false, false, true) }, false),
+                ("injected tap", new[] { (0x5Bu, true, true, false), (0x5Bu, false, true, false) }, false),
+                ("tap after a combo", new[] { (0x5Bu, true, false, false), (0x44u, true, false, false), (0x5Bu, false, false, false), (0x5Bu, true, false, false), (0x5Bu, false, false, false) }, true),
+            };
+            foreach (var c in cases)
+            {
+                var logic = new Tools.WinTap();
+                bool last = false;
+                foreach (var k in c.Keys) last = logic.Feed(k.vk, k.down, k.inj, k.mods, false);
+                lines.Add($"{(last == c.Expect ? "ok  " : "FAIL")} {c.Name}: opens palette={last}");
+            }
+            System.IO.File.WriteAllLines(e.Args[twk + 1], lines);
             Shutdown();
             return;
         }
@@ -236,6 +265,7 @@ public partial class App : Application
         SceneKeys = new Scenes();
         Spot = new Tools.Spotlight();
         Palette = new Tools.Palette();
+        WinKey = new Tools.WinKey();
         Tools.WindowSearch.RefreshAppsIfStale(); // installed apps for the palette, read in the background
         Media = new Tools.MediaPlayer();
         SetUpTray();
@@ -417,6 +447,7 @@ public partial class App : Application
         Mini?.Dispose();
         SceneKeys?.Dispose();
         Spot?.Dispose();
+        WinKey?.Dispose();
         Palette?.Dispose();
         Media?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }

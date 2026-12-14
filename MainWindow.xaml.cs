@@ -64,6 +64,12 @@ public partial class MainWindow : Window
 
     void InstallUpdate_Click(object sender, RoutedEventArgs e) => Updater.TryApply(force: true);
 
+    void WinKey_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsStore.Current.WinKeyOpensPalette = WinKeyOn.IsChecked == true;
+        SettingsStore.Save();
+    }
+
     void Engine_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id }) { SettingsStore.Current.SearchEngine = id; SettingsStore.Save(); }
@@ -88,6 +94,7 @@ public partial class MainWindow : Window
         HotkeysOn.IsChecked = s.HotkeysEnabled;
         StartupOn.IsChecked = SettingsStore.StartWithWindows;
         AutoUpdateOn.IsChecked = s.AutoUpdate;
+        WinKeyOn.IsChecked = s.WinKeyOpensPalette;
         foreach (var rb in new[] { EngGoogle, EngBing, EngDdg, EngBrave })
             rb.IsChecked = (string)rb.Tag == Tools.WebSearch.Engine.Id;
         ShowUpdateStatus();

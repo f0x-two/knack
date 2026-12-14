@@ -191,6 +191,9 @@ internal sealed class Palette : IDisposable
         }
         list.Add(new("Add a bookmark", "A website, folder or file to find here by name", "", () => (Application.Current as App)?.OpenPage("bookmarks"),
             "new bookmark link website site url folder file shortcut favourite favorite save"));
+        if (SettingsStore.Current.WinKeyOpensPalette)
+            list.Add(new("Open the Start menu", "The Windows key opens this palette now · Ctrl+Esc opens Start too", "", Tools.WinKey.OpenStart,
+                "start menu windows key pinned all apps power shut down restart"));
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
         list.Add(new("Choose which folders file search covers", "Opens Windows' Indexing Options", "", FileSearch.OpenIndexingOptions,
             "file search index indexing drives folders add locations"));
@@ -310,6 +313,13 @@ internal sealed class PaletteWindow : Window
                 Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         }
         Activate();
+        // Opened from the Windows key (a keyboard hook, not a hotkey), Windows may refuse to hand over focus. A tap of
+        // an unused key from Knack counts as fresh input, which lets it take the foreground.
+        if (Native.GetForegroundWindow() != hwnd)
+        {
+            Tools.WinKey.TapMaskKey();
+            SetForegroundWindow(hwnd);
+        }
         box.Focus();
         Keyboard.Focus(box);
     }

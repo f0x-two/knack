@@ -39,6 +39,8 @@ public sealed class AppSettings
     public string SearchEngine { get; set; } = "google";
     /// <summary>Palette bookmarks: websites, folders and files the user can find by name.</summary>
     public List<Bookmark> Bookmarks { get; set; } = new();
+    /// <summary>Tapping the Windows key on its own opens the palette instead of Start.</summary>
+    public bool WinKeyOpensPalette { get; set; }
 }
 
 /// <summary>A palette bookmark. Target is a web address, a folder or a file.</summary>
