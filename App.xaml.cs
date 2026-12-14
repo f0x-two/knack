@@ -60,6 +60,24 @@ public partial class App : Application
             Tools.MediaPlayer.RunTest(e.Args[tmedia + 1]);
             return;
         }
+        // Tests only: what window search and the app launcher would find (switches and opens nothing).
+        int twin = Array.FindIndex(e.Args, a => a.Equals("--test-windows", StringComparison.OrdinalIgnoreCase));
+        if (twin >= 0 && twin + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            var wins = Tools.WindowSearch.OpenWindows();
+            var apps = Tools.WindowSearch.ReadAppsNow();
+            var lines = new System.Collections.Generic.List<string> { $"windows={wins.Count} apps={apps.Count}" };
+            lines.AddRange(wins.Select(w => $"  win: {w.App} | {w.Title}"));
+            lines.AddRange(apps.Take(400).Select(a => $"  app: {a.Name} | {a.Id}"));
+            var items = Tools.Palette.Actions(IntPtr.Zero);
+            items.AddRange(apps.Select(a => new Tools.Palette.Item(a.Name, "Open this app", "", () => { }, "app open launch start run program")));
+            foreach (var q in new[] { "note", "chrome", "disc", "spot", "explorer", "settings", "calc" })
+                lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Filter(items, q).Take(6).Select(i => i.Name + (i.SwitchTo != IntPtr.Zero ? " [window]" : ""))));
+            System.IO.File.WriteAllLines(e.Args[twin + 1], lines);
+            Shutdown();
+            return;
+        }
         int tspot = Array.FindIndex(e.Args, a => a.Equals("--test-spotlight", StringComparison.OrdinalIgnoreCase));
         if (tspot >= 0 && tspot + 1 < e.Args.Length)
         {
@@ -183,6 +201,7 @@ public partial class App : Application
         SceneKeys = new Scenes();
         Spot = new Tools.Spotlight();
         Palette = new Tools.Palette();
+        Tools.WindowSearch.RefreshAppsIfStale(); // installed apps for the palette, read in the background
         Media = new Tools.MediaPlayer();
         SetUpTray();
         Updater.Start();

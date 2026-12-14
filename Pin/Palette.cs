@@ -60,13 +60,17 @@ internal sealed class Palette : IDisposable
     {
         if (window is { IsVisible: true }) { window.Close(); return; } // the shortcut again closes it
         var prev = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
+        WindowSearch.RefreshAppsIfStale(); // ready for next time if it was out of date
         window = new PaletteWindow(prev, Actions(prev));
         window.Closed += (_, _) => window = null;
         window.ShowCentered();
     }
 
     /// <param name="Tags">Extra words the search matches but doesn't show (other ways people might say it).</param>
-    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "");
+    /// <param name="SwitchTo">For open windows: the window to bring to the front (instead of going back to the previous one).</param>
+    /// <param name="App">For open windows: the app's name, ranked as if it started the name (so "chrome" finds
+    /// Chrome's windows before the "open Chrome" app entry).</param>
+    public sealed record Item(string Name, string Hint, string Keys, Action Run, string Tags = "", IntPtr SwitchTo = default, string App = "");
 
     /// <summary>Every action, in the order shown before anything is typed.</summary>
     public static List<Item> Actions(IntPtr prev)
@@ -138,6 +142,20 @@ internal sealed class Palette : IDisposable
         list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
+
+        if (SettingsStore.Demo) return list; // public screenshots: keep this PC's windows and apps out
+
+        // Open windows: type part of an app name or window title to jump to it.
+        foreach (var w in WindowSearch.OpenWindows())
+        {
+            list.Add(new(WindowSearch.Label(w), "Switch to this window · " + w.App, "", () => { }, "window switch go to open " + w.App, w.Hwnd, w.App));
+        }
+        // Installed apps (everything in the Start menu's All apps), to open them.
+        foreach (var a in WindowSearch.Apps)
+        {
+            var app = a;
+            list.Add(new(app.Name, "Open this app", "", () => WindowSearch.Launch(app), "app open launch start run program"));
+        }
         return list;
     }
 
@@ -147,7 +165,7 @@ internal sealed class Palette : IDisposable
         var words = query.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return all;
         return all
-            .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint + " " + it.Tags).ToLowerInvariant(), name: it.Name.ToLowerInvariant()))
+            .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint + " " + it.Tags).ToLowerInvariant(), name: (it.App.Length > 0 ? it.App + " " + it.Name : it.Name).ToLowerInvariant()))
             .Where(x => words.All(w => x.text.Contains(w) || Initials(x.name).Contains(w)))
             .OrderBy(x => x.name.StartsWith(words[0]) ? 0
                         : x.name.Split(' ').Any(t => t.TrimStart('"').StartsWith(words[0])) ? 1
@@ -278,6 +296,8 @@ internal sealed class PaletteWindow : Window
     {
         running = true;
         Close();
+        // Switching windows: go straight there while Knack still may set the foreground window.
+        if (item.SwitchTo != IntPtr.Zero) { WindowSearch.SwitchTo(item.SwitchTo); return; }
         // Hand focus back to the window the user was in, then act.
         if (prev != IntPtr.Zero && Native.IsWindow(prev)) SetForegroundWindow(prev);
         Dispatcher.BeginInvoke(() => { try { item.Run(); } catch { } }, System.Windows.Threading.DispatcherPriority.Background);

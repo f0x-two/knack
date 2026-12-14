@@ -84,7 +84,8 @@ public static class SettingsStore
 
     /// <summary>Snapshots for the website: fresh default settings in memory (never saved), so no personal apps show.</summary>
     public static void UseDemoDefaults() { Demo = true; Current = new AppSettings(); }
-    static bool Demo;
+    /// <summary>Demo snapshots: no real settings, and nothing from this PC (open windows, installed apps) on screen.</summary>
+    public static bool Demo { get; private set; }
 
     /// <summary>Tell the tools to re-read settings without writing the file.</summary>
     public static void Notify() => Changed?.Invoke();
