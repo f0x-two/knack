@@ -57,7 +57,7 @@ internal static class WebSearch
         var site = Sites.FirstOrDefault(s => s.Prefix == prefix);
         if (site == null) return null;
         var url = UrlFor(site.Url, rest);
-        return new Palette.Item($"Search {site.Name} for \"{rest}\"", "Opens in your browser", "", () => Open(url));
+        return new Palette.Item($"Search {site.Name} for \"{rest}\"", "Opens in your browser", "", () => Open(url), Id: Palette.NoPin);
     }
 
     /// <summary>The catch-all row for any text: search the chosen engine for exactly what was typed.</summary>
@@ -67,7 +67,7 @@ internal static class WebSearch
         if (q.Length < 2) return null;
         var url = UrlFor(Engine.Url, q);
         return new Palette.Item($"Search {Engine.Name} for \"{q}\"",
-            "Tip: start with yt, w, r, a, m, gh or img and a space for other sites", "", () => Open(url));
+            "Tip: start with yt, w, r, a, m, gh or img and a space for other sites", "", () => Open(url), Id: Palette.NoPin);
     }
 
     /// <summary>For the palette's empty state: one row per site explaining its prefix (search "search" to see them).</summary>

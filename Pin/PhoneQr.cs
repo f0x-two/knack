@@ -30,7 +30,7 @@ internal static class PhoneQr
     {
         if (query.Length > 0)
             return new Palette.Item($"Send \"{Trim(query, 50)}\" to your phone", "Shows it as a QR code to scan with your phone's camera", "",
-                () => Show(query));
+                () => Show(query), Id: Palette.NoPin);
         return new Palette.Item("Send the clipboard to your phone", "Shows what you copied as a QR code · copy a link first", "",
             ShowClipboard);
     }

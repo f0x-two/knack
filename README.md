@@ -78,6 +78,14 @@ search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
 File Explorer or the file's usual app.
 
+**Smarter suggestions (v0.20):** the palette learns what you pick. Pick Spotlight after typing `sp` a couple of times
+and `s` alone puts it first; rows you use most show up near the top when the palette opens. File search ranks by how
+likely a file is the one you want: an exact name first, then files you opened lately (anywhere in Windows) or often
+from Knack, your own folders before app data, caches and build output, and newer before older. Files and folders you
+opened lately are found even on drives the index doesn't cover. `f` on its own lists the files you use most and opened
+lately. All of this stays on your PC (`%APPDATA%\Knack\history.json`); "Forget what search has learned" in the
+palette clears it.
+
 **Pinned favourites (v0.19):** press Ctrl+P (or right-click) on any row to pin it: an app, a bookmark, a scene, an
 action, even a file or an emoji from a search. Pinned rows come first, with a ★, when the palette opens. Ctrl+↑/↓
 moves a pinned row; Ctrl+P again unpins it.

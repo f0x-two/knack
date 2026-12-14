@@ -35,6 +35,7 @@ internal sealed class Palette : IDisposable
         hotkeys.AddHook(WndProc);
         SettingsStore.Changed += Apply;
         Apply();
+        FileSearch.Warm();
     }
 
     void Apply()
@@ -67,6 +68,7 @@ internal sealed class Palette : IDisposable
         if (window is { IsVisible: true }) { window.Close(); return; } // the shortcut again closes it
         var prev = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOT);
         WindowSearch.RefreshAppsIfStale(); // ready for next time if it was out of date
+        FileSearch.Warm(); // read Windows' recent files now so "f" answers at once
         window = new PaletteWindow(prev, Actions(prev));
         window.Closed += (_, _) => window = null;
         window.ShowCentered();
@@ -97,7 +99,7 @@ internal sealed class Palette : IDisposable
         if (FileSearch.QueryOf(query) is { } fq)
             return filesNow ? FileSearch.Items(fq)
                 : new() { new(fq.Length == 0 ? "Recent files…" : $"Looking for files called \"{fq}\"…", "", "", () => { }, Fill: query, Id: NoPin) };
-        if (query.Trim().Length == 0) return Favourites.Arrange(all);
+        if (query.Trim().Length == 0) return Favourites.Arrange(all, SearchHistory.Frequent(4));
         if (Emoji.QueryOf(query) is { } eq) return Emoji.Items(eq.Query, eq.SymbolsOnly);
         if (PhoneQr.QueryOf(query) is { } qq)
         {
@@ -171,7 +173,7 @@ internal sealed class Palette : IDisposable
 
         list.Add(new("Find a file", "Type f, a space and part of its name · Ctrl+Enter shows it in its folder", "", () => { },
             "file search find document folder open explorer", Fill: FileSearch.Prefix + " "));
-        list.Add(new("Recent files", "Files and folders you opened lately", "", () => { },
+        list.Add(new("Recent files", "The files you use most and opened lately", "", () => { },
             "recent files last opened history documents latest", Fill: FileSearch.Prefix + " "));
         list.Add(new("Emoji", "Type : and a word, like :fire · Enter pastes it where you were typing", "", () => { },
             "emoji emoticon smiley face icon paste insert", Fill: ":"));
@@ -205,6 +207,8 @@ internal sealed class Palette : IDisposable
         list.Add(new("Change keyboard shortcuts", "Settings → Shortcuts", "", () => (Application.Current as App)?.OpenPage("settings")));
         list.Add(new("Choose which folders file search covers", "Opens Windows' Indexing Options", "", FileSearch.OpenIndexingOptions,
             "file search index indexing drives folders add locations"));
+        list.Add(new("Forget what search has learned", "The palette and file search learn what you pick · this starts them fresh", "", SearchHistory.Clear,
+            "clear reset history learned recent picks privacy suggestions recommendations"));
         list.Add(new("Update Knack now", "Get the latest version · you have " + Updater.Current.ToString(3), K("update"), () => _ = Updater.UpdateNowAsync(),
             "check for updates upgrade latest new version install download refresh"));
         list.Add(new("Quit Knack", "Pinned and faded windows go back to normal", "", () => (Application.Current as App)?.Quit()));
@@ -236,13 +240,22 @@ internal sealed class Palette : IDisposable
     {
         var words = query.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return all;
-        return all
+        var matches = all
             .Select((it, i) => (it, i, text: (it.Name + " " + it.Hint + " " + it.Tags).ToLowerInvariant(), name: (it.App.Length > 0 ? it.App + " " + it.Name : it.Name).ToLowerInvariant()))
             .Where(x => words.All(w => x.text.Contains(w) || Initials(x.name).Contains(w)))
-            .OrderBy(x => x.name.StartsWith(words[0]) ? 0
+            .ToList();
+        // What was picked before for this text (or longer text starting with it) goes first: the likeliest row.
+        var learned = SearchHistory.Learned(query);
+        var used = SearchHistory.RowUse();
+        string? top = learned.Count == 0 ? null : matches.Select(x => SearchHistory.KeyOf(x.it)).Where(learned.ContainsKey)
+            .OrderByDescending(k => learned[k]).FirstOrDefault();
+        return matches
+            .OrderBy(x => top != null && SearchHistory.KeyOf(x.it) == top ? 0 : 1)
+            .ThenBy(x => x.name.StartsWith(words[0]) ? 0
                         : x.name.Split(' ').Any(t => t.TrimStart('"').StartsWith(words[0])) ? 1
                         : words.All(w => x.name.Contains(w) || Initials(x.name).Contains(w)) ? 2 : 3) // 3: only the hint matched
             .ThenBy(x => Favourites.IsPinned(x.it) ? 0 : 1) // pinned rows first among equally good matches
+            .ThenByDescending(x => learned.GetValueOrDefault(SearchHistory.KeyOf(x.it)) * 10 + used.GetValueOrDefault(SearchHistory.KeyOf(x.it))) // then the ones you use
             .ThenBy(x => x.i)
             .Select(x => x.it).ToList();
     }
@@ -434,13 +447,15 @@ internal sealed class PaletteWindow : Window
 
     void Run(Palette.Item item)
     {
-        if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
         if (item.Confirm != null && confirming != Favourites.KeyOf(item))
         {
             confirming = Favourites.KeyOf(item); // first Enter: ask
             Render();
             return;
         }
+        // Learn what was picked for what was typed (files learn when they open; see FileSearch.Open).
+        if (FileSearch.QueryOf(box.Text) == null && !SettingsStore.Demo) SearchHistory.RecordPick(item, box.Text);
+        if (item.Fill != null) { box.Text = item.Fill; box.CaretIndex = box.Text.Length; box.Focus(); return; }
         running = true;
         Close();
         // Switching windows: go straight there while Knack still may set the foreground window.

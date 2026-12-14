@@ -41,9 +41,17 @@ internal static class Favourites
         return true;
     }
 
-    /// <summary>The empty palette: pinned rows first (in the user's order), then everything else as before.</summary>
-    public static List<Palette.Item> Arrange(List<Palette.Item> all)
+    /// <summary>The empty palette: pinned rows first (in the user's order), then the rows used most
+    /// (<paramref name="frequent"/>, keys from <see cref="SearchHistory.KeyOf"/>), then everything else as before.</summary>
+    public static List<Palette.Item> Arrange(List<Palette.Item> all, List<string>? frequent = null)
     {
+        if (frequent is { Count: > 0 })
+        {
+            var used = new List<Palette.Item>();
+            foreach (var key in frequent)
+                if (all.FirstOrDefault(i => SearchHistory.KeyOf(i) == key && !IsPinned(i)) is { } item) used.Add(item);
+            all = used.Concat(all.Where(i => !used.Contains(i))).ToList();
+        }
         if (List.Count == 0) return all;
         var pinned = new List<Palette.Item>();
         foreach (var f in List)

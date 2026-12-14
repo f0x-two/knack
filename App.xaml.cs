@@ -97,12 +97,21 @@ public partial class App : Application
         int ttarget = Array.FindIndex(e.Args, a => a.Equals("--test-target", StringComparison.OrdinalIgnoreCase));
         if (ttarget >= 0) { Tools.ForceQuit.ShowTestTarget(ttarget + 1 < e.Args.Length ? e.Args[ttarget + 1] : ""); return; }
         // Tests only: real file searches and recent files on this PC, written to a file (opens nothing).
+        // Tests only: palette and file search ranking on made-up data (demo mode: nothing opened or saved).
+        int trank = Array.FindIndex(e.Args, a => a.Equals("--test-ranking", StringComparison.OrdinalIgnoreCase));
+        if (trank >= 0 && trank + 1 < e.Args.Length)
+        {
+            Tools.RankingTest.Run(e.Args[trank + 1]);
+            Shutdown();
+            return;
+        }
         int tfiles = Array.FindIndex(e.Args, a => a.Equals("--test-files", StringComparison.OrdinalIgnoreCase));
         if (tfiles >= 0 && tfiles + 1 < e.Args.Length)
         {
             SettingsStore.Load();
             var lines = new System.Collections.Generic.List<string>();
-            foreach (var q in new[] { "", "knack", "readme", "png", "zzzqqq" })
+            var queries = tfiles + 2 < e.Args.Length ? e.Args[tfiles + 2].Split(',') : new[] { "", "knack", "readme", "png", "zzzqqq" };
+            foreach (var q in queries)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var hits = q.Length == 0 ? Tools.FileSearch.Recent() : Tools.FileSearch.Find(q);
