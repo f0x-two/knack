@@ -296,13 +296,15 @@ internal sealed class Palette : IDisposable
             list.Add(new(WindowSearch.Label(w), "Switch to this window · " + w.App, "", () => { }, "window switch go to open " + w.App, w.Hwnd, w.App));
         }
         // Installed apps (everything in the Start menu's All apps), to open them.
-        foreach (var a in WindowSearch.Apps)
-        {
-            var app = a;
-            list.Add(new(app.Name, "Open this app", "", () => WindowSearch.Launch(app), "app open launch start run program"));
-        }
+        list.AddRange(AppItems());
         return list;
     }
+
+    internal const string AppTags = "app open launch start run program";
+
+    /// <summary>A row per installed app (everything in the Start menu's All apps), to open it.</summary>
+    internal static IEnumerable<Item> AppItems() =>
+        WindowSearch.Apps.Select(app => new Item(app.Name, "Open this app", "", () => WindowSearch.Launch(app), AppTags));
 
     /// <summary>Items matching the search, best first: every word must appear; names starting with it come first.</summary>
     public static List<Item> Filter(List<Item> all, string query)
@@ -393,8 +395,19 @@ internal sealed class PaletteWindow : Window
         PreviewKeyDown += OnKey;
         // Closing deactivates the window too; calling Close() again mid-close throws and used to crash Knack.
         Closing += (_, _) => { closing = true; sourceRun?.Cancel(); };
+        // An app installed while the palette is open (or just before) shows up without reopening it.
+        Action appsChanged = () => Dispatcher.BeginInvoke(() => { if (!closing) SwapApps(); });
+        if (!SettingsStore.Demo) WindowSearch.AppsChanged += appsChanged;
+        Closed += (_, _) => WindowSearch.AppsChanged -= appsChanged;
         Deactivated += (_, _) => { if (!running && !closing) Close(); };
         Render();
+    }
+
+    void SwapApps()
+    {
+        all.RemoveAll(i => i.Tags == Palette.AppTags);
+        all.AddRange(Palette.AppItems());
+        if (confirmItem == null && Palette.SourceFor(box.Text, out _) == null && box.Text.Trim().Length > 0) Requery(keepSelection: true);
     }
 
     const double GuideWidth = 300;

@@ -118,7 +118,7 @@ public static class Installer
 
     // ---- Start menu shortcut via IShellLink ----
 
-    static void CreateShortcut(string lnk, string target, string description)
+    internal static void CreateShortcut(string lnk, string target, string description)
     {
         var link = (IShellLinkW)new ShellLink();
         link.SetPath(target);

@@ -40,7 +40,7 @@ internal static class AppStore
         catch (OperationCanceledException) { return new(); }
         if (found.Count == 0) return new() { Palette.Info($"No apps called \"{q}\"", "Try another name, or the company's name") };
         return found.Take(30).Select(p => new Palette.Item(p.Name, $"{p.Id} · {p.Version} · " + (StateOf(p.Id) ?? "Enter twice installs it"), "", () => Install(p, false),
-            "app install", Id: Palette.NoPin, Stay: true, Confirm: $"Press Enter again to install {p.Name}")).ToList();
+            "app install", Id: Palette.NoPin, Confirm: $"Press Enter again to install {p.Name}")).ToList();
     }
 
     static List<Palette.Item> UpdateItems(CancellationToken cancel)
@@ -120,7 +120,7 @@ internal static class AppStore
                 Palette.Tell(code == 0 ? job.Done : job.Failed, code == 0 ? "Done" : last);
             }
             catch (Exception e) { Palette.Tell(job.Failed, e.Message); }
-            finally { lock (gate) states.Remove(job.Id); }
+            finally { lock (gate) states.Remove(job.Id); WindowSearch.AppsMayHaveChanged(); } // the new app in the palette now
         }
     }
 

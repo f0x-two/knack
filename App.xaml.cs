@@ -304,6 +304,7 @@ public partial class App : Application
         Palette = new Tools.Palette();
         WinKey = new Tools.WinKey();
         Tools.WindowSearch.RefreshAppsIfStale(); // installed apps for the palette, read in the background
+        Tools.WindowSearch.WatchStartMenu(); // …and again whenever an app is installed or removed
         Media = new Tools.MediaPlayer();
         SetUpTray();
         Updater.Start();

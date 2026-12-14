@@ -89,22 +89,72 @@ public static class WindowSearch
 
     static List<InstalledApp> apps = new();
     static DateTime appsRead = DateTime.MinValue;
-    static int reading;
+    static int reading, readAgain;
 
     public static IReadOnlyList<InstalledApp> Apps => apps;
 
-    /// <summary>Re-read the apps list in the background if it's more than a few minutes old.</summary>
+    /// <summary>The apps list changed (an app was installed or removed): an open palette swaps in the new list.</summary>
+    public static event Action? AppsChanged;
+
+    /// <summary>Re-read the apps list in the background if it's more than a minute old.</summary>
     public static void RefreshAppsIfStale()
     {
-        if (DateTime.Now - appsRead < TimeSpan.FromMinutes(5) || Interlocked.Exchange(ref reading, 1) == 1) return;
+        if (DateTime.Now - appsRead < TimeSpan.FromMinutes(1)) return;
+        if (Interlocked.Exchange(ref reading, 1) == 1) { readAgain = 1; return; } // one is running: read once more after it
         var t = new Thread(() =>
         {
-            try { apps = ReadApps(); appsRead = DateTime.Now; }
-            catch { }
-            finally { reading = 0; }
+            do
+            {
+                readAgain = 0;
+                try
+                {
+                    var fresh = ReadApps();
+                    bool changed = !fresh.Select(a => a.Id).SequenceEqual(apps.Select(a => a.Id), StringComparer.OrdinalIgnoreCase);
+                    apps = fresh;
+                    appsRead = DateTime.Now;
+                    if (changed) AppsChanged?.Invoke();
+                }
+                catch { }
+            } while (readAgain == 1);
+            reading = 0;
         }) { IsBackground = true, Name = "Knack app list" };
         t.SetApartmentState(ApartmentState.STA); // the Shell's COM objects want STA
         t.Start();
+    }
+
+    /// <summary>Something was just installed or removed: read the apps list again now, not in a minute.</summary>
+    public static void AppsMayHaveChanged()
+    {
+        appsRead = DateTime.MinValue;
+        RefreshAppsIfStale();
+    }
+
+    static readonly List<FileSystemWatcher> startWatchers = new();
+    static Timer? settle;
+
+    /// <summary>Watch the Start menu folders: a new or removed shortcut (most installers add one) re-reads the apps
+    /// list a few seconds later, so a just-installed app is in the palette straight away.</summary>
+    public static void WatchStartMenu()
+    {
+        foreach (var dir in new[] { Environment.GetFolderPath(Environment.SpecialFolder.Programs), Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms) })
+        {
+            try
+            {
+                if (dir.Length == 0 || !Directory.Exists(dir)) continue;
+                var w = new FileSystemWatcher(dir) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
+                FileSystemEventHandler h = (_, _) => Soon();
+                w.Created += h; w.Deleted += h; w.Renamed += (_, _) => Soon();
+                w.EnableRaisingEvents = true;
+                startWatchers.Add(w);
+            }
+            catch { }
+        }
+        // Installers write several files in a burst; wait for it to settle, then read (and once more, for slow ones).
+        static void Soon()
+        {
+            settle?.Dispose();
+            settle = new Timer(_ => { AppsMayHaveChanged(); new Timer(_ => AppsMayHaveChanged(), null, 8000, Timeout.Infinite); }, null, 2500, Timeout.Infinite);
+        }
     }
 
     // Start menu clutter that isn't an app you'd want to open.

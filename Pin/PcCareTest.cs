@@ -35,7 +35,7 @@ internal static class PcCareTest
         var search = Palette.Search(all, "install vlc", now: true);
         Check("install vlc finds VLC", search.Any(r => r.Name == "VLC media player" && r.Hint.Contains("VideoLAN.VLC")), $"{sw.ElapsedMilliseconds} ms · {Rows(search)}");
         Check("…and installing needs Enter twice", search.All(r => r.Confirm != null), "");
-        Check("…and the palette stays open after, for more picks", search.All(r => r.Stay), "");
+        Check("…and the palette closes after an install (Todd's call)", search.All(r => !r.Stay), "");
         sw.Restart();
         var upd = Palette.Search(all, "updates ", now: true);
         Check("updates stay open after each pick", upd.Where(r => r.Confirm != null).All(r => r.Stay), "");

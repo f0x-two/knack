@@ -72,6 +72,29 @@ internal static class ToolsTest
         var info = Feedback.SystemInfo();
         Check("feedback: system info has no names", !info.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) && info.StartsWith("Knack "), info.Split('\n')[0]);
 
+        // new apps reach the palette: a throwaway Start menu shortcut appears in the apps list on its own, then goes again
+        const string fakeName = "Knack Test App Zq";
+        var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), fakeName + ".lnk");
+        bool Listed() => WindowSearch.Apps.Any(a => a.Name == fakeName);
+        bool WaitFor(Func<bool> ok) { for (int i = 0; i < 60 && !ok(); i++) System.Threading.Thread.Sleep(500); return ok(); }
+        int changes = 0;
+        Action counted = () => changes++;
+        WindowSearch.AppsChanged += counted;
+        try
+        {
+            WindowSearch.AppsMayHaveChanged();
+            WaitFor(() => WindowSearch.Apps.Count > 0);
+            WindowSearch.WatchStartMenu();
+            var appClock = System.Diagnostics.Stopwatch.StartNew();
+            Installer.CreateShortcut(lnk, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe"), "Knack test");
+            Check("new app: shows up without reopening anything", WaitFor(Listed), $"{appClock.ElapsedMilliseconds} ms · {changes} change(s) seen");
+            File.Delete(lnk);
+            appClock.Restart();
+            Check("removed app: leaves the list too", WaitFor(() => !Listed()), $"{appClock.ElapsedMilliseconds} ms");
+            Check("palette rows use the new list", Palette.AppItems().Any(i => i.Name == WindowSearch.Apps[0].Name));
+        }
+        finally { WindowSearch.AppsChanged -= counted; try { File.Delete(lnk); } catch { } }
+
         lines.Insert(0, fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, lines);
     }
