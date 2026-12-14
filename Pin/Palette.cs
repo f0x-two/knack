@@ -75,6 +75,14 @@ internal sealed class Palette : IDisposable
                 K(Scenes.ShortcutId(scene)), () => Scenes.Run(scene)));
         }
 
+        if (App.Media is { } media)
+        {
+            list.Add(new("Show media controls", "What's playing, skip, volume", K("media"), media.Toggle));
+            list.Add(new("Play / pause music", "Whatever is playing", "", media.PlayPause));
+            list.Add(new("Next track", "Whatever is playing", "", media.Next));
+            list.Add(new("Previous track", "Whatever is playing", "", media.Previous));
+        }
+
         var spot = App.Spot;
         if (spot != null)
             list.Add(new(spot.On ? "Turn Spotlight off" : "Turn Spotlight on", "Dim everything but the active window", K("spotlight"),

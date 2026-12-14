@@ -26,6 +26,7 @@ public partial class App : Application
     internal static Scenes? SceneKeys { get; private set; }
     internal static Tools.Spotlight? Spot { get; private set; }
     internal static Tools.Palette? Palette { get; private set; }
+    internal static Tools.MediaPlayer? Media { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -38,6 +39,13 @@ public partial class App : Application
         {
             SettingsStore.Load();
             Snapshot.OverlayTest(e.Args[otest + 1]);
+            return;
+        }
+        int tmedia = Array.FindIndex(e.Args, a => a.Equals("--test-media", StringComparison.OrdinalIgnoreCase));
+        if (tmedia >= 0 && tmedia + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Tools.MediaPlayer.RunTest(e.Args[tmedia + 1]);
             return;
         }
         int tspot = Array.FindIndex(e.Args, a => a.Equals("--test-spotlight", StringComparison.OrdinalIgnoreCase));
@@ -163,6 +171,7 @@ public partial class App : Application
         SceneKeys = new Scenes();
         Spot = new Tools.Spotlight();
         Palette = new Tools.Palette();
+        Media = new Tools.MediaPlayer();
         SetUpTray();
         Updater.Start();
 
@@ -255,6 +264,7 @@ public partial class App : Application
         menu.Items.Add(pause);
         menu.Items.Add(spot);
         menu.Items.Add(new Forms.ToolStripMenuItem("Quick palette…", null, (_, _) => Palette?.Open()));
+        menu.Items.Add(new Forms.ToolStripMenuItem("Media controls", null, (_, _) => Media?.Toggle()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
         var scenes = new Forms.ToolStripMenuItem("Scenes");
@@ -336,6 +346,7 @@ public partial class App : Application
         SceneKeys?.Dispose();
         Spot?.Dispose();
         Palette?.Dispose();
+        Media?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         window?.Close();
         Shutdown();

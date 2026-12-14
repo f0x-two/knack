@@ -1,7 +1,7 @@
 # Knack
 
-A small kit of PC shortcuts for Windows 10/11: window zones, app homes, scenes, pin & fade, spotlight and a quick
-palette. One small download, no admin, lives in the tray and keeps itself up to date.
+A small kit of PC shortcuts for Windows 10/11: window zones, app homes, scenes, pin & fade, spotlight, media controls
+and a quick palette. One small download, no admin, lives in the tray and keeps itself up to date.
 
 **[Download Knack](https://github.com/f0x-two/knack/releases/latest/download/Knack.exe)** · [Website](https://f0x-two.github.io/knack/) · [What's new](https://github.com/f0x-two/knack/releases)
 
@@ -60,6 +60,12 @@ pinned windows stay bright, and clicks go straight through. Set how dark on the 
 
 `Ctrl + Win + Alt + Space` opens a search box with every Knack action: scenes, zones, pin, Spotlight, settings.
 Type a few letters and press Enter.
+
+### Media mini-player (v0.9)
+
+`Ctrl + Win + Alt + M` shows a small card next to the mouse with what's playing in any app (Spotify, a browser tab…):
+cover art, play/pause, skip and the system volume (or scroll over the card). It never takes focus, so games keep
+the keyboard, and it hides itself when the mouse leaves.
 
 ### Shortcuts (v0.4)
 
