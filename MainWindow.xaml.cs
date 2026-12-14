@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => Refresh();
         Updater.StatusChanged += () => Dispatcher.BeginInvoke(ShowUpdateStatus);
         if (App.Pin != null) App.Pin.Changed += () => Dispatcher.BeginInvoke(BuildPinList);
+        if (App.Mini != null) App.Mini.Changed += () => Dispatcher.BeginInvoke(ShowMini);
         if (App.Spot != null) App.Spot.Changed += () => Dispatcher.BeginInvoke(() => SpotOn.IsChecked = App.Spot.On);
         PreviewKeyDown += Capture_KeyDown;
         Deactivated += (_, _) => EndCapture();
@@ -101,6 +102,7 @@ public partial class MainWindow : Window
         PinHowTo.Text = $"{PressOrPalette("pin")} to keep the active window on top of everything. " +
                         $"Hold {string.Join(" + ", Shortcuts.ModNames(Shortcuts.Get("fade").Mods))} and scroll over any window to fade it.";
         BuildPinList();
+        ShowMini();
         ShowSpot();
         if (capturing == null) { BuildShortcutList(); BuildScenes(); }
         var pal = Shortcuts.Get("palette");
@@ -448,6 +450,18 @@ public partial class MainWindow : Window
 
     void UnpinAll_Click(object sender, RoutedEventArgs e) => App.Pin?.ResetAll();
 
+    void ShowMini()
+    {
+        int n = App.Mini?.Count ?? 0;
+        MiniHowTo.Text = $"{PressOrPalette("miniview")} to float a small live copy of the active window in the corner: a stream, " +
+                         "a download, a game lobby. It stays on top and keeps updating even when the real window is covered. " +
+                         "Drag it to move, scroll over it to resize, double-click to jump to the window, and do it again (or ✕) to close it." +
+                         (n > 0 ? $"\n{n} open right now." : "");
+        CloseMiniButton.IsEnabled = n > 0;
+    }
+
+    void CloseMini_Click(object sender, RoutedEventArgs e) => App.Mini?.CloseAll();
+
     // ---- spotlight ----
 
     void ShowSpot()
@@ -706,6 +720,7 @@ public partial class MainWindow : Window
             if (clash != null) warn = "Same keys as: " + clash.Name;
             else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true) || (a.Id == "spotlight" && App.Spot?.HotkeyProblem == true) ||
                 (a.Id == "palette" && App.Palette?.HotkeyProblem == true) ||
+                (a.Id == "miniview" && App.Mini?.HotkeyProblem == true) ||
                 (a.Id == "update" && App.Palette?.UpdateHotkeyProblem == true) ||
                 (a.Id == "media" && App.Media?.HotkeyProblem == true)))
                 warn = "Another app already uses these keys";

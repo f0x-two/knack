@@ -41,6 +41,12 @@ Snap an app into a zone and press **Remember** on the App homes page. New window
 `Ctrl + Win + Alt + P` keeps the active window on top of everything (orange edge on Windows 11). Hold
 `Ctrl + Win + Alt` and scroll over any window to fade it down to 20%. Everything goes back to normal when Knack quits.
 
+### Live mini-view (v0.16)
+
+`Ctrl + Win + Alt + V` floats a small, always-on-top, live copy of the active window in the corner of its screen: a
+stream, a download, a game lobby. It keeps updating even when the real window is covered. Drag it to move, scroll over
+it to resize, double-click it to jump to the window, and press the shortcut again on that window (or ✕) to close it.
+
 ### Scenes (v0.5)
 
 Snap your apps into zones and press **Save current screen as a scene**. The scene's shortcut (`Ctrl + Win + Alt + F1`,

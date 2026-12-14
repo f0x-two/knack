@@ -27,6 +27,7 @@ public partial class App : Application
     internal static Tools.Spotlight? Spot { get; private set; }
     internal static Tools.Palette? Palette { get; private set; }
     internal static Tools.MediaPlayer? Media { get; private set; }
+    internal static Tools.MiniViews? Mini { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -76,6 +77,13 @@ public partial class App : Application
                 lines.Add($"{q}: " + string.Join(" | ", Tools.Palette.Filter(items, q).Take(6).Select(i => i.Name + (i.SwitchTo != IntPtr.Zero ? " [window]" : ""))));
             System.IO.File.WriteAllLines(e.Args[twin + 1], lines);
             Shutdown();
+            return;
+        }
+        int tmini = Array.FindIndex(e.Args, a => a.Equals("--test-miniview", StringComparison.OrdinalIgnoreCase));
+        if (tmini >= 0 && tmini + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Tools.MiniViews.RunTest(e.Args[tmini + 1]);
             return;
         }
         int tspot = Array.FindIndex(e.Args, a => a.Equals("--test-spotlight", StringComparison.OrdinalIgnoreCase));
@@ -198,6 +206,7 @@ public partial class App : Application
         Engine = new ZoneEngine();
         Homes = new AppHomes();
         Pin = new Tools.PinTool();
+        Mini = new Tools.MiniViews();
         SceneKeys = new Scenes();
         Spot = new Tools.Spotlight();
         Palette = new Tools.Palette();
@@ -379,6 +388,7 @@ public partial class App : Application
         Engine?.Dispose();
         Homes?.Dispose();
         Pin?.Dispose();
+        Mini?.Dispose();
         SceneKeys?.Dispose();
         Spot?.Dispose();
         Palette?.Dispose();

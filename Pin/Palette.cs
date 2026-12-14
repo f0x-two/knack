@@ -134,7 +134,12 @@ internal sealed class Palette : IDisposable
             list.Add(new("Move this window to the previous zone", title, K("prev"), () => ZoneEngine.Cycle(prev, -1)));
             if (App.Pin is { } pin && SettingsStore.Current.PinEnabled)
                 list.Add(new(pin.IsPinned(prev) ? "Unpin this window" : "Pin this window on top", title, K("pin"), () => pin.Toggle(prev)));
+            if (App.Mini is { } mini && MiniViews.CanShow(prev))
+                list.Add(new(mini.IsShowing(prev) ? "Close this window's mini-view" : "Mini-view this window", title, K("miniview"), () => mini.Toggle(prev),
+                    "live mini view preview picture in picture pip float floating thumbnail watch small copy"));
         }
+        if (App.Mini is { Count: > 0 } minis)
+            list.Add(new("Close all mini-views", $"{minis.Count} open", "", minis.CloseAll, "live mini view picture in picture pip"));
 
         list.Add(new("Put every app back in its home", "App homes", K("home"), () => AppHomes.PutAllHome()));
         list.Add(new("Unpin and unfade all windows", "Pin & fade", "", () => App.Pin?.ResetAll()));
