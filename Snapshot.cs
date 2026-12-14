@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using System.Windows.Media.Animation;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Knack.Zones;
+
+namespace Knack;
+
+/// <summary>
+/// `Knack.exe --snapshot &lt;folder&gt;` renders the main window and the zone overlay to PNGs without touching any
+/// real windows. Used for testing (works even when the PC is locked).
+/// </summary>
+internal static class Snapshot
+{
+    public static void Run(string folder)
+    {
+        Directory.CreateDirectory(folder);
+
+        var w = new MainWindow { Left = -20000, Top = -20000, ShowActivated = false };
+        w.Show();
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "main.png"));
+        Save(w.ZonesPage, Path.Combine(folder, "zones-page-full.png"));
+        w.NavSettings.IsChecked = true;
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
+        w.Hide();
+
+        // The overlay as it would look on a 5120×1440 ultrawide, with zone 2 lit, then zones 1–2 stretched.
+        var screen = new ScreenInfo(System.IntPtr.Zero, "ultrawide", new Native.RECT(0, 0, 5120, 1440),
+            new Native.RECT(0, 0, 5120, 1392), true, 1);
+        foreach (var name in new[] { "Center focus", "Focus + stacked sides" })
+        {
+            var layout = SettingsStore.Current.Layouts.Find(l => l.Name == name) ?? SettingsStore.Current.Layouts[0];
+            var zones = Screens.ZoneRects(screen, layout, SettingsStore.Current.Gap);
+            var canvas = new ZoneGrid { StaticHighlight = zones.Count > 1 ? zones[1] : zones[0] };
+            canvas.Set(screen, zones);
+            Save(canvas, Path.Combine(folder, $"overlay-{name.Replace(' ', '-').Replace("+", "and")}.png"), 2560, 696, Brushes.DimGray);
+            if (name == "Center focus")
+            {
+                var stretch = new ZoneGrid { StaticHighlight = Native.RECT.Union(zones[0], zones[1]) };
+                stretch.Set(screen, zones);
+                Save(stretch, Path.Combine(folder, "overlay-stretch.png"), 2560, 696, Brushes.DimGray);
+            }
+            File.WriteAllLines(Path.Combine(folder, $"zones-{name.Replace(' ', '-').Replace("+", "and")}.txt"),
+                zones.ConvertAll(z => z.ToString()));
+        }
+    }
+
+    /// <summary>
+    /// `Knack.exe --overlay-test &lt;png&gt;`: shows the real overlay on the main screen, glides the highlight across every
+    /// zone, screenshots it mid-way, and writes frame-rate stats next to the PNG. Flashes on screen for about 2 s.
+    /// </summary>
+    public static void OverlayTest(string png)
+    {
+        var screen = Screens.All().Find(s => s.Primary) ?? Screens.All()[0];
+        var zones = Screens.ZoneRects(screen, SettingsStore.LayoutFor(screen), SettingsStore.Current.Gap);
+        var o = new ZoneOverlay(screen);
+        o.ShowFor(screen, zones);
+        int frames = 0;
+        var gaps = new List<double>();
+        var last = System.TimeSpan.Zero;
+        void Count(object? s, System.EventArgs e)
+        {
+            var t = ((RenderingEventArgs)e).RenderingTime;
+            if (t == last) return;
+            if (last != System.TimeSpan.Zero) gaps.Add((t - last).TotalMilliseconds);
+            last = t; frames++;
+        }
+        CompositionTarget.Rendering += Count;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int step = 0;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = System.TimeSpan.FromMilliseconds(250) };
+        timer.Tick += (_, _) =>
+        {
+            if (step < zones.Count) o.Highlight(zones[step]);
+            if (step == 3) Shot(screen, png);
+            step++;
+            if (step > zones.Count + 2)
+            {
+                timer.Stop();
+                CompositionTarget.Rendering -= Count;
+                gaps.Sort();
+                double secs = sw.Elapsed.TotalSeconds;
+                File.WriteAllText(Path.ChangeExtension(png, ".txt"),
+                    $"frames {frames} in {secs:F2}s = {frames / secs:F0} fps; frame gap median {gaps[gaps.Count / 2]:F1} ms, " +
+                    $"95th {gaps[(int)(gaps.Count * 0.95)]:F1} ms, worst {gaps[^1]:F1} ms\n");
+                o.FadeOut();
+                var end = new System.Windows.Threading.DispatcherTimer { Interval = System.TimeSpan.FromMilliseconds(300) };
+                end.Tick += (_, _) => Application.Current.Shutdown();
+                end.Start();
+            }
+        };
+        timer.Start();
+    }
+
+    static void Shot(ScreenInfo screen, string png)
+    {
+        var b = screen.Bounds;
+        using var bmp = new System.Drawing.Bitmap(b.Width, b.Height);
+        using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(b.Left, b.Top, 0, 0, bmp.Size);
+        using var half = new System.Drawing.Bitmap(bmp, b.Width / 2, b.Height / 2);
+        half.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
+    static void Save(FrameworkElement e, string path, double width = 0, double height = 0, Brush? backdrop = null)
+    {
+        if (width > 0)
+        {
+            e.Measure(new Size(width, height));
+            e.Arrange(new Rect(0, 0, width, height));
+            e.UpdateLayout();
+        }
+        double wd = width > 0 ? width : e.ActualWidth, ht = height > 0 ? height : e.ActualHeight;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(backdrop ?? Brushes.Black, null, new Rect(0, 0, wd, ht));
+            dc.DrawRectangle(new VisualBrush(e), null, new Rect(0, 0, wd, ht));
+        }
+        var bmp = new RenderTargetBitmap((int)wd, (int)ht, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(dv);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+}

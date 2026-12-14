@@ -1,0 +1,195 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using Knack.Zones;
+using Forms = System.Windows.Forms;
+using Drawing = System.Drawing;
+
+namespace Knack;
+
+public partial class App : Application
+{
+    const string MutexName = "Knack.SingleInstance.v1";
+    const string ShowEventName = "Knack.ShowWindow.v1";
+
+    Mutex? mutex;
+    EventWaitHandle? showEvent;
+    Forms.NotifyIcon? tray;
+    MainWindow? window;
+
+    internal static ZoneEngine? Engine { get; private set; }
+    public bool Quitting { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        int snap = Array.FindIndex(e.Args, a => a.Equals("--snapshot", StringComparison.OrdinalIgnoreCase));
+        int otest = Array.FindIndex(e.Args, a => a.Equals("--overlay-test", StringComparison.OrdinalIgnoreCase));
+        if (otest >= 0 && otest + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Snapshot.OverlayTest(e.Args[otest + 1]);
+            return;
+        }
+        if (snap >= 0 && snap + 1 < e.Args.Length)
+        {
+            SettingsStore.Load();
+            Snapshot.Run(e.Args[snap + 1]);
+            Shutdown();
+            return;
+        }
+
+        // One copy at a time: a second launch just brings the first one's window up.
+        mutex = new Mutex(true, MutexName, out bool first);
+        int updated = Array.FindIndex(e.Args, a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
+        if (!first && updated >= 0)
+        {
+            // Started by the updater: the old version is still closing, so wait for it to let go.
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
+        if (!first)
+        {
+            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
+            Shutdown();
+            return;
+        }
+        showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        new Thread(() =>
+        {
+            while (showEvent.WaitOne())
+                Dispatcher.BeginInvoke(ShowWindow);
+        }) { IsBackground = true, Name = "Knack show listener" }.Start();
+
+        SettingsStore.Load();
+        Engine = new ZoneEngine();
+        SetUpTray();
+        Updater.Start();
+
+        if (updated >= 0 && tray != null)
+            tray.ShowBalloonTip(4000, $"Knack updated to {Updater.Current.ToString(3)}",
+                "The new version is running. Open Knack from the tray to see what's new.", Forms.ToolTipIcon.None);
+
+        bool quiet = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+        if (!quiet) ShowWindow();
+    }
+
+    public bool WindowOpen => window is { IsVisible: true, WindowState: not WindowState.Minimized };
+
+    /// <summary>Let go of the one-copy lock so the updated exe can take over.</summary>
+    public void ReleaseSingleInstance()
+    {
+        try { mutex?.ReleaseMutex(); } catch { }
+        mutex?.Dispose();
+        mutex = null;
+    }
+
+    void ShowWindow()
+    {
+        window ??= new MainWindow();
+        window.Refresh();
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
+    void SetUpTray()
+    {
+        tray = new Forms.NotifyIcon
+        {
+            Text = "Knack",
+            Icon = LoadIcon(),
+            Visible = true,
+        };
+        var menu = new Forms.ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false, ShowCheckMargin = true };
+        menu.BackColor = Drawing.Color.FromArgb(18, 18, 18);
+        menu.ForeColor = Drawing.Color.FromArgb(242, 242, 242);
+        var open = new Forms.ToolStripMenuItem("Open Knack", null, (_, _) => ShowWindow()) { Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold) };
+        var pause = new Forms.ToolStripMenuItem("Pause window zones", null, (_, _) =>
+        {
+            SettingsStore.Current.SnappingPaused = !SettingsStore.Current.SnappingPaused;
+            SettingsStore.Save();
+            window?.Refresh();
+        });
+        menu.Opening += (_, _) => pause.Checked = SettingsStore.Current.SnappingPaused;
+        menu.Items.Add(open);
+        menu.Items.Add(pause);
+        menu.Items.Add(new Forms.ToolStripMenuItem("Check for updates", null, async (_, _) => await Updater.CheckAsync(manual: true)));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(new Forms.ToolStripMenuItem("Quit", null, (_, _) => Quit()));
+        tray.ContextMenuStrip = menu;
+        tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
+    }
+
+    static Drawing.Icon LoadIcon()
+    {
+        try
+        {
+            var info = GetResourceStream(new Uri("pack://application:,,,/Assets/Knack.ico"));
+            if (info != null) return new Drawing.Icon(info.Stream, new Drawing.Size(16, 16));
+        }
+        catch { }
+        return Drawing.SystemIcons.Application;
+    }
+
+    public void ShowTrayHintOnce()
+    {
+        if (SettingsStore.Current.TrayHintShown || tray == null) return;
+        tray.ShowBalloonTip(4000, "Knack is still running", "Window zones keep working. Find Knack in the tray to open it or quit.", Forms.ToolTipIcon.None);
+        SettingsStore.Current.TrayHintShown = true;
+        SettingsStore.Save();
+    }
+
+    public void Quit()
+    {
+        Quitting = true;
+        Engine?.Dispose();
+        if (tray != null) { tray.Visible = false; tray.Dispose(); }
+        window?.Close();
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (tray != null) tray.Visible = false;
+        mutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    /// <summary>Black tray menu to match the app.</summary>
+    sealed class DarkMenuRenderer : Forms.ToolStripProfessionalRenderer
+    {
+        public DarkMenuRenderer() : base(new DarkColors()) { RoundedEdges = false; }
+
+        protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = Drawing.Color.FromArgb(242, 242, 242);
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderItemCheck(Forms.ToolStripItemImageRenderEventArgs e)
+        {
+            using var b = new Drawing.SolidBrush(Drawing.Color.FromArgb(242, 140, 40));
+            var r = e.ImageRectangle;
+            e.Graphics.FillEllipse(b, r.X + r.Width / 2 - 3, r.Y + r.Height / 2 - 3, 6, 6);
+        }
+    }
+
+    sealed class DarkColors : Forms.ProfessionalColorTable
+    {
+        static readonly Drawing.Color Bg = Drawing.Color.FromArgb(18, 18, 18);
+        static readonly Drawing.Color Hover = Drawing.Color.FromArgb(40, 40, 40);
+        static readonly Drawing.Color Line = Drawing.Color.FromArgb(48, 48, 48);
+        public override Drawing.Color ToolStripDropDownBackground => Bg;
+        public override Drawing.Color MenuBorder => Line;
+        public override Drawing.Color MenuItemBorder => Hover;
+        public override Drawing.Color MenuItemSelected => Hover;
+        public override Drawing.Color ImageMarginGradientBegin => Bg;
+        public override Drawing.Color ImageMarginGradientMiddle => Bg;
+        public override Drawing.Color ImageMarginGradientEnd => Bg;
+        public override Drawing.Color SeparatorDark => Line;
+        public override Drawing.Color SeparatorLight => Bg;
+    }
+}

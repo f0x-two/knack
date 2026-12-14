@@ -1,0 +1,152 @@
+<Window x:Class="Knack.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:z="clr-namespace:Knack.Zones"
+        Title="Knack" Width="1120" Height="820" MinWidth="820" MinHeight="560"
+        Background="{StaticResource Bg}" FontFamily="{StaticResource UiFont}" FontSize="14"
+        Foreground="{StaticResource Fg}" WindowStartupLocation="CenterScreen"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- Sidebar -->
+    <Border BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,1,0" Padding="16,20">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,24">
+          <Image Source="/Assets/Knack.ico" Width="28" Height="28" />
+          <TextBlock Text="Knack" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="VersionText" Style="{StaticResource MutedText}" FontSize="12" Margin="4,0" />
+        <StackPanel>
+          <TextBlock Text="TOOLS" Style="{StaticResource MutedText}" FontSize="11" Margin="12,0,0,8" />
+          <RadioButton x:Name="NavZones" Style="{StaticResource NavItem}" Content="Window zones" IsChecked="True" Checked="Nav_Checked" />
+          <RadioButton Style="{StaticResource NavItem}" Content="More tools soon" IsEnabled="False" />
+          <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
+          <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="32,28,32,16" MaxWidth="1200">
+
+        <!-- ============ Window zones ============ -->
+        <StackPanel x:Name="ZonesPage">
+          <DockPanel Margin="0,0,0,20">
+            <CheckBox x:Name="SnapOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Snapping on"
+                      VerticalAlignment="Center" Click="SnapOn_Click" />
+            <StackPanel>
+              <TextBlock Text="Window zones" Style="{StaticResource H1}" />
+              <TextBlock x:Name="HowTo" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" />
+            </StackPanel>
+          </DockPanel>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Screen" Style="{StaticResource H2}" />
+              <TextBlock Text="Each screen has its own layout." Style="{StaticResource MutedText}" Margin="0,2,0,12" />
+              <WrapPanel x:Name="ScreenList" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Layout" Style="{StaticResource H2}" />
+              <TextBlock Text="Pick one for this screen, then fine-tune it below." Style="{StaticResource MutedText}" Margin="0,2,0,12" />
+              <WrapPanel x:Name="LayoutList" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button Content="+ Column" Click="AddColumn_Click" Margin="0,0,8,0" />
+                  <Button Content="− Column" Click="RemoveColumn_Click" Margin="0,0,8,0" x:Name="RemoveColumnButton" />
+                  <Button Content="Duplicate" Click="Duplicate_Click" Margin="0,0,8,0" />
+                  <Button Content="Delete" Click="Delete_Click" x:Name="DeleteButton" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="Edit" Style="{StaticResource H2}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <TextBox x:Name="LayoutName" Width="240" LostFocus="LayoutName_Commit" KeyDown="LayoutName_KeyDown" />
+                </StackPanel>
+              </DockPanel>
+              <z:LayoutEditor x:Name="Editor" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                         Text="Drag the orange bars to resize columns. Use − and + under a column to split it into rows. Zone numbers match the keyboard shortcuts." />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Behaviour" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+              <TextBlock Text="Show zones while dragging" Margin="0,0,0,8" />
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                <RadioButton x:Name="ActShift" GroupName="act" Style="{StaticResource Segment}" Content="Only when I hold Shift" Click="Activation_Click" />
+                <RadioButton x:Name="ActAlways" GroupName="act" Style="{StaticResource Segment}" Content="Always (hold Shift to skip)" Click="Activation_Click" />
+              </StackPanel>
+
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock x:Name="GapLabel" DockPanel.Dock="Right" Style="{StaticResource MutedText}" />
+                <TextBlock Text="Space between windows" />
+              </DockPanel>
+              <Slider x:Name="GapSlider" Minimum="0" Maximum="40" SmallChange="1" LargeChange="4" IsSnapToTickEnabled="True"
+                      TickFrequency="1" Margin="0,0,0,18" MaxWidth="420" HorizontalAlignment="Left" Width="420"
+                      ValueChanged="Gap_Changed" />
+
+              <CheckBox x:Name="HotkeysOn" Style="{StaticResource Switch}" Content="Keyboard shortcuts" Click="Hotkeys_Click" Margin="0,0,0,12" />
+              <StackPanel x:Name="HotkeyList" Margin="0,0,0,4" />
+              <TextBlock x:Name="HotkeyProblems" Foreground="#F28C28" TextWrapping="Wrap" FontSize="13" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ============ Settings ============ -->
+        <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
+          <TextBlock Text="Settings" Style="{StaticResource H1}" Margin="0,0,0,20" />
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <CheckBox x:Name="StartupOn" Style="{StaticResource Switch}" Content="Start Knack when I sign in" Click="Startup_Click" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="48,4,0,16"
+                         Text="Starts quietly in the tray. Closing this window keeps Knack running; quit from the tray icon." />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="Open settings folder" Click="OpenFolder_Click" Margin="0,0,8,0" />
+                <Button Content="Reset layouts" Click="ResetLayouts_Click" Margin="0,0,8,0" />
+                <Button Content="Quit Knack" Click="Quit_Click" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button x:Name="InstallUpdateButton" Content="Install now" Style="{StaticResource AccentButton}" Click="InstallUpdate_Click"
+                          Margin="0,0,8,0" Visibility="Collapsed" />
+                  <Button Content="Check now" Click="CheckUpdates_Click" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Text="Updates" Style="{StaticResource H2}" />
+                  <TextBlock x:Name="UpdateStatus" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                </StackPanel>
+              </DockPanel>
+              <CheckBox x:Name="AutoUpdateOn" Style="{StaticResource Switch}" Content="Install updates automatically" Click="AutoUpdate_Click" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="48,4,0,0"
+                         Text="Knack checks a few times a day. New versions install quietly while this window is closed, and Knack restarts in the tray." />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="About" Style="{StaticResource H2}" />
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                         Text="Knack is a small kit of PC shortcuts. Window zones is the first tool; more are on the way. Settings live in %APPDATA%\Knack\settings.json." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</Window>

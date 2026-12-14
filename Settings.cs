@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Knack.Zones;
+using Microsoft.Win32;
+
+namespace Knack;
+
+public enum ZoneActivation { HoldShift, Always }
+
+public sealed class AppSettings
+{
+    public List<ZoneLayout> Layouts { get; set; } = ZoneLayout.Presets();
+    /// <summary>Screen device name (\\.\DISPLAY1) → layout name.</summary>
+    public Dictionary<string, string> ScreenLayouts { get; set; } = new();
+    public int Gap { get; set; } = 8;
+    public ZoneActivation Activation { get; set; } = ZoneActivation.HoldShift;
+    public bool HotkeysEnabled { get; set; } = true;
+    public bool SnappingPaused { get; set; }
+    public bool TrayHintShown { get; set; }
+    public bool AutoUpdate { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
+}
+
+/// <summary>Loads and saves settings as JSON in %APPDATA%\Knack.</summary>
+public static class SettingsStore
+{
+    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Knack");
+    static string FilePath => Path.Combine(Folder, "settings.json");
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+
+    public static AppSettings Current { get; private set; } = new();
+    public static event Action? Changed;
+
+    public static void Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+        }
+        catch { Current = new AppSettings(); }
+        if (Current.Layouts.Count == 0) Current.Layouts = ZoneLayout.Presets();
+    }
+
+    public static void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, Json));
+        }
+        catch { /* settings are best effort */ }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The layout for a screen: the one picked for it, else a sensible default by shape.</summary>
+    public static ZoneLayout LayoutFor(ScreenInfo screen)
+    {
+        var s = Current;
+        if (s.ScreenLayouts.TryGetValue(screen.Device, out var name))
+        {
+            var picked = s.Layouts.FirstOrDefault(l => l.Name == name);
+            if (picked != null) return picked;
+        }
+        string fallback = screen.AspectRatio >= 2.2 ? "Center focus" : "Halves";
+        return s.Layouts.FirstOrDefault(l => l.Name == fallback) ?? s.Layouts[0];
+    }
+
+    // ---- Start with Windows (per user, no admin) ----
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static bool StartWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue("Knack") is string;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) key.SetValue("Knack", $"\"{Environment.ProcessPath}\" --tray");
+            else key.DeleteValue("Knack", false);
+        }
+    }
+}
