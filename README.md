@@ -68,6 +68,10 @@ on another screen) and every **installed app** (type `calc`, press Enter, and Ca
 search one site: `yt` YouTube, `w` Wikipedia, `r` Reddit, `a` Amazon, `m` Maps, `gh` GitHub, `img` images, `g` your
 search engine (Google, Bing, DuckDuckGo or Brave; pick in Settings).
 
+**Bookmarks:** on the Bookmarks page, save a web address (a LAN address like `192.168.1.20:8096` works), a folder or a
+file, with a name and optional extra search words. Type the name in the palette and Enter opens it in your browser,
+File Explorer or the file's usual app.
+
 ### Media mini-player (v0.9)
 
 `Ctrl + Win + Alt + M` shows a small card next to the mouse with what's playing in any app (Spotify, a browser tab…):
