@@ -186,8 +186,10 @@ internal sealed class ZoneEngine : IDisposable
 
     // ---------------- keyboard shortcuts ----------------
 
-    public const string HotkeyPrefix = "Ctrl + Win + Alt";
-    const int IdLeft = 20, IdRight = 21, IdHome = 22;
+    // Hotkey ids: 1-9 zones, 20 previous, 21 next, 22 put apps home. Keys come from Shortcuts (changeable in Settings).
+    static readonly (int Id, string Action)[] Keys =
+        Enumerable.Range(1, 9).Select(i => (i, $"zone{i}"))
+        .Concat(new[] { (20, "prev"), (21, "next"), (22, "home") }).ToArray();
 
     void RegisterHotkeys()
     {
@@ -198,19 +200,16 @@ internal sealed class ZoneEngine : IDisposable
             hotkeySource.AddHook(WndProc);
         }
         var h = hotkeySource.Handle;
-        for (int i = 1; i <= 9; i++) Native.UnregisterHotKey(h, i);
-        Native.UnregisterHotKey(h, IdLeft);
-        Native.UnregisterHotKey(h, IdRight);
-        Native.UnregisterHotKey(h, IdHome);
+        foreach (var (id, _) in Keys) Native.UnregisterHotKey(h, id);
         HotkeyProblems.Clear();
-        if (!SettingsStore.Current.HotkeysEnabled) return;
+        if (!SettingsStore.Current.HotkeysEnabled || Shortcuts.Suspended) return;
 
-        uint mods = Native.MOD_CONTROL | Native.MOD_WIN | Native.MOD_ALT | Native.MOD_NOREPEAT;
-        for (int i = 1; i <= 9; i++)
-            if (!Native.RegisterHotKey(h, i, mods, (uint)('0' + i))) HotkeyProblems.Add($"{HotkeyPrefix} + {i}");
-        if (!Native.RegisterHotKey(h, IdLeft, mods, Native.VK_LEFT)) HotkeyProblems.Add($"{HotkeyPrefix} + Left");
-        if (!Native.RegisterHotKey(h, IdRight, mods, Native.VK_RIGHT)) HotkeyProblems.Add($"{HotkeyPrefix} + Right");
-        if (!Native.RegisterHotKey(h, IdHome, mods, '0')) HotkeyProblems.Add($"{HotkeyPrefix} + 0");
+        foreach (var (id, action) in Keys)
+        {
+            var b = Shortcuts.Get(action);
+            if (b.Key == 0) continue;
+            if (!Native.RegisterHotKey(h, id, b.Mods | Native.MOD_NOREPEAT, b.Key)) HotkeyProblems.Add(Shortcuts.Label(b));
+        }
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -218,13 +217,13 @@ internal sealed class ZoneEngine : IDisposable
         if (msg != Native.WM_HOTKEY) return IntPtr.Zero;
         handled = true;
         if (SettingsStore.Current.SnappingPaused) return IntPtr.Zero;
-        if (wParam.ToInt32() == IdHome) { AppHomes.PutAllHome(); return IntPtr.Zero; }
+        int id = wParam.ToInt32();
+        if (id == 22) { AppHomes.PutAllHome(); return IntPtr.Zero; }
         var win = ForegroundAppWindow();
         if (win == IntPtr.Zero) return IntPtr.Zero;
-        int id = wParam.ToInt32();
         if (id >= 1 && id <= 9) SnapToZone(win, id - 1);
-        else if (id == IdLeft) Cycle(win, -1);
-        else if (id == IdRight) Cycle(win, +1);
+        else if (id == 20) Cycle(win, -1);
+        else if (id == 21) Cycle(win, +1);
         return IntPtr.Zero;
     }
 

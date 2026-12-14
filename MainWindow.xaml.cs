@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
@@ -24,6 +25,9 @@ public partial class MainWindow : Window
         VersionText.Text = "Version " + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0");
         Activated += (_, _) => Refresh();
         Updater.StatusChanged += () => Dispatcher.BeginInvoke(ShowUpdateStatus);
+        if (App.Pin != null) App.Pin.Changed += () => Dispatcher.BeginInvoke(BuildPinList);
+        PreviewKeyDown += Capture_KeyDown;
+        Deactivated += (_, _) => EndCapture();
         Refresh();
     }
 
@@ -65,6 +69,11 @@ public partial class MainWindow : Window
         BuildScreenList();
         HomesOn.IsChecked = s.AppHomesEnabled;
         BuildHomes();
+        PinOn.IsChecked = s.PinEnabled;
+        PinHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("pin"))} to keep the active window on top of everything. " +
+                        $"Hold {string.Join(" + ", Shortcuts.ModNames(Shortcuts.Get("fade").Mods))} and scroll over any window to fade it.";
+        BuildPinList();
+        if (capturing == null) BuildShortcutList();
         loading = false;
     }
 
@@ -278,14 +287,20 @@ public partial class MainWindow : Window
             row.Children.Add(new TextBlock { Text = what, Foreground = (Brush)FindResource("Muted"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
             HotkeyList.Children.Add(row);
         }
-        Row($"{ZoneEngine.HotkeyPrefix} + 1…9", "Put the active window in that zone");
-        Row($"{ZoneEngine.HotkeyPrefix} + ← / →", "Move it to the previous / next zone (carries on to the next screen)");
-        Row($"{ZoneEngine.HotkeyPrefix} + 0", "Put every app back in its home (see App homes)");
+        var z = Enumerable.Range(1, 9).Select(i => Shortcuts.Get($"zone{i}")).ToList();
+        bool digits = z.All(b => b.Mods == z[0].Mods) && z.Select((b, i) => b.Key == (uint)('1' + i)).All(x => x);
+        if (digits) Row(string.Join(" + ", Shortcuts.ModNames(z[0].Mods)) + " + 1…9", "Put the active window in that zone");
+        else for (int i = 0; i < 9; i++) if (z[i].Key != 0) Row(Shortcuts.Label(z[i]), $"Put the active window in zone {i + 1}");
+        foreach (var id in new[] { "prev", "next", "home" })
+        {
+            var b = Shortcuts.Get(id);
+            if (b.Key != 0) Row(Shortcuts.Label(b), Shortcuts.Actions.First(a => a.Id == id).Name);
+        }
 
         var problems = App.Engine?.HotkeyProblems;
         if (on && problems is { Count: > 0 })
         {
-            HotkeyProblems.Text = "Another app already uses: " + string.Join(", ", problems);
+            HotkeyProblems.Text = "Another app already uses: " + string.Join(", ", problems) + ". Change them in Settings → Shortcuts.";
             HotkeyProblems.Visibility = Visibility.Visible;
         }
         else HotkeyProblems.Visibility = Visibility.Collapsed;
@@ -385,6 +400,175 @@ public partial class MainWindow : Window
         };
     }
 
+    // ---- pin & fade ----
+
+    void PinOn_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsStore.Current.PinEnabled = PinOn.IsChecked == true;
+        if (!SettingsStore.Current.PinEnabled) App.Pin?.ResetAll();
+        SettingsStore.Save();
+    }
+
+    void UnpinAll_Click(object sender, RoutedEventArgs e) => App.Pin?.ResetAll();
+
+    void BuildPinList()
+    {
+        if (PinList == null) return;
+        PinList.Children.Clear();
+        var pin = App.Pin;
+        var all = pin == null ? new List<IntPtr>() : pin.Pinned().Union(pin.Faded()).ToList();
+        if (all.Count == 0)
+        {
+            PinList.Children.Add(new TextBlock { Text = "Nothing pinned or faded right now.", Foreground = (Brush)FindResource("Muted") });
+            return;
+        }
+        foreach (var h in all)
+        {
+            bool pinned = pin!.IsPinned(h);
+            int pct = (int)Math.Round(pin.AlphaOf(h) / 255.0 * 100);
+            string detail = (pinned ? "Pinned on top" : "Not pinned") + (pct < 100 ? $" · faded to {pct}%" : "");
+            var reset = new Button { Content = "Back to normal" };
+            var hwnd = h;
+            reset.Click += (_, _) => { pin.Unpin(hwnd); pin.SetAlpha(hwnd, 255); BuildPinList(); };
+            var title = Native.TitleOf(h);
+            PinList.Children.Add(HomeRow(title.Length > 0 ? title : "(untitled window)", detail, reset, pinned));
+        }
+    }
+
+    // ---- shortcuts ----
+
+    string? capturing;
+    Button? captureButton;
+
+    void BuildShortcutList()
+    {
+        if (ShortcutList == null) return;
+        ShortcutList.Children.Clear();
+        var problems = App.Engine?.HotkeyProblems ?? new List<string>();
+        string? group = null;
+        foreach (var a in Shortcuts.Actions)
+        {
+            if (a.Group != group)
+            {
+                group = a.Group;
+                ShortcutList.Children.Add(new TextBlock
+                {
+                    Text = group.ToUpperInvariant(), FontSize = 11, Foreground = (Brush)FindResource("Muted"),
+                    Margin = new Thickness(0, ShortcutList.Children.Count == 0 ? 0 : 14, 0, 6),
+                });
+            }
+            var b = Shortcuts.Get(a.Id);
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (a.ModsOnly)
+            {
+                foreach (var (mod, name) in new[] { (Native.MOD_CONTROL, "Ctrl"), (Native.MOD_WIN, "Win"), (Native.MOD_ALT, "Alt"), (Native.MOD_SHIFT, "Shift") })
+                {
+                    bool on = (b.Mods & mod) != 0;
+                    var t = new Button { Content = name, Margin = new Thickness(6, 0, 0, 0), MinWidth = 56 };
+                    if (on) t.SetResourceReference(StyleProperty, "AccentButton");
+                    var id = a.Id;
+                    t.Click += (_, _) =>
+                    {
+                        var nb = Shortcuts.Get(id).Clone();
+                        nb.Mods ^= mod;
+                        if (nb.Mods == 0) return; // needs at least one key held
+                        Shortcuts.Set(id, nb);
+                        SettingsStore.Save();
+                        Refresh();
+                    };
+                    right.Children.Add(t);
+                }
+                right.Children.Add(new TextBlock { Text = "+ scroll", Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
+            }
+            else
+            {
+                var btn = new Button { Content = Shortcuts.Label(b), MinWidth = 200 };
+                var id = a.Id;
+                btn.Click += (_, _) => BeginCapture(id, btn);
+                right.Children.Add(btn);
+            }
+
+            string? warn = null;
+            var clash = Shortcuts.ClashesWith(a.Id, b).FirstOrDefault();
+            if (clash != null) warn = "Same keys as: " + clash.Name;
+            else if (!a.ModsOnly && b.Key != 0 && (problems.Contains(Shortcuts.Label(b)) || (a.Id == "pin" && App.Pin?.HotkeyProblem == true)))
+                warn = "Another app already uses these keys";
+
+            var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            left.Children.Add(new TextBlock { Text = a.Name, TextWrapping = TextWrapping.Wrap });
+            if (warn != null) left.Children.Add(new TextBlock { Text = warn, FontSize = 12, Foreground = (Brush)FindResource("Accent") });
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            DockPanel.SetDock(right, Dock.Right);
+            row.Children.Add(right);
+            row.Children.Add(left);
+            ShortcutList.Children.Add(row);
+        }
+    }
+
+    void BeginCapture(string id, Button btn)
+    {
+        EndCapture();
+        capturing = id;
+        captureButton = btn;
+        btn.Content = "Press keys…";
+        btn.SetResourceReference(StyleProperty, "AccentButton");
+        Shortcuts.Suspended = true;   // let go of Knack's own hotkeys so the keys reach this window
+        SettingsStore.Notify();
+    }
+
+    void EndCapture()
+    {
+        if (capturing == null) return;
+        capturing = null;
+        captureButton = null;
+        Shortcuts.Suspended = false;
+        SettingsStore.Notify();
+        BuildShortcutList();
+    }
+
+    void Capture_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (capturing == null) return;
+        e.Handled = true;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape) { EndCapture(); return; }
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+            return; // wait for the main key
+        var id = capturing;
+        if (key == Key.Back && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            Shortcuts.Set(id, new KeyBinding(Shortcuts.Get(id).Mods, 0));
+        }
+        else
+        {
+            uint mods = 0;
+            var m = Keyboard.Modifiers;
+            if (m.HasFlag(ModifierKeys.Control)) mods |= Native.MOD_CONTROL;
+            if (m.HasFlag(ModifierKeys.Alt)) mods |= Native.MOD_ALT;
+            if (m.HasFlag(ModifierKeys.Shift)) mods |= Native.MOD_SHIFT;
+            if (m.HasFlag(ModifierKeys.Windows) || Native.KeyDown(Native.VK_LWIN) || Native.KeyDown(Native.VK_RWIN)) mods |= Native.MOD_WIN;
+            bool fkey = key >= Key.F1 && key <= Key.F24;
+            if (mods == 0 && !fkey)
+            {
+                if (captureButton != null) captureButton.Content = "Hold Ctrl, Alt, Shift or Win too…";
+                return;
+            }
+            Shortcuts.Set(id, new KeyBinding(mods, (uint)KeyInterop.VirtualKeyFromKey(key)));
+        }
+        capturing = null;
+        captureButton = null;
+        Shortcuts.Suspended = false;
+        SettingsStore.Save();
+        Refresh();
+    }
+
+    void ResetShortcuts_Click(object sender, RoutedEventArgs e)
+    {
+        Shortcuts.ResetAll();
+        SettingsStore.Save();
+        Refresh();
+    }
+
     // ---- settings page ----
 
     void Nav_Checked(object sender, RoutedEventArgs e)
@@ -392,6 +576,7 @@ public partial class MainWindow : Window
         if (ZonesPage == null || SettingsPage == null) return;
         ZonesPage.Visibility = NavZones.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HomesPage.Visibility = NavHomes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PinPage.Visibility = NavPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NavHomes.IsChecked == true) BuildHomes();
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }

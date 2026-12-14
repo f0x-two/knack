@@ -26,9 +26,13 @@ internal static class Snapshot
         w.NavHomes.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "homes.png"));
+        w.NavPin.IsChecked = true;
+        w.UpdateLayout();
+        Save((FrameworkElement)w.Content, Path.Combine(folder, "pin.png"));
         w.NavSettings.IsChecked = true;
         w.UpdateLayout();
         Save((FrameworkElement)w.Content, Path.Combine(folder, "settings.png"));
+        Save(w.SettingsPage, Path.Combine(folder, "settings-page-full.png"));
         w.Hide();
 
         // The overlay as it would look on a 5120×1440 ultrawide, with zone 2 lit, then zones 1–2 stretched.

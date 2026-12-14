@@ -20,6 +20,7 @@ public partial class App : Application
 
     internal static ZoneEngine? Engine { get; private set; }
     internal static AppHomes? Homes { get; private set; }
+    internal static Tools.PinTool? Pin { get; private set; }
     public bool Quitting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -67,6 +68,7 @@ public partial class App : Application
         SettingsStore.Load();
         Engine = new ZoneEngine();
         Homes = new AppHomes();
+        Pin = new Tools.PinTool();
         SetUpTray();
         Updater.Start();
 
@@ -119,6 +121,7 @@ public partial class App : Application
         menu.Items.Add(open);
         menu.Items.Add(pause);
         menu.Items.Add(new Forms.ToolStripMenuItem("Put apps in their homes", null, (_, _) => AppHomes.PutAllHome()));
+        menu.Items.Add(new Forms.ToolStripMenuItem("Unpin and unfade all windows", null, (_, _) => Pin?.ResetAll()));
         menu.Items.Add(new Forms.ToolStripMenuItem("Check for updates", null, async (_, _) => await Updater.CheckAsync(manual: true)));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem("Quit", null, (_, _) => Quit()));
@@ -150,6 +153,7 @@ public partial class App : Application
         Quitting = true;
         Engine?.Dispose();
         Homes?.Dispose();
+        Pin?.Dispose();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         window?.Close();
         Shutdown();

@@ -24,6 +24,9 @@ public sealed class AppSettings
     public DateTime? LastUpdateCheck { get; set; }
     public bool AppHomesEnabled { get; set; } = true;
     public List<AppHome> AppHomes { get; set; } = new();
+    public bool PinEnabled { get; set; } = true;
+    /// <summary>Shortcut id → keys, only for the ones the user changed (see <see cref="Knack.Shortcuts"/>).</summary>
+    public Dictionary<string, KeyBinding> Shortcuts { get; set; } = new();
 }
 
 /// <summary>An app's home: the zone (or stretch of zones) its windows go to when they open.</summary>
@@ -58,6 +61,9 @@ public static class SettingsStore
         catch { Current = new AppSettings(); }
         if (Current.Layouts.Count == 0) Current.Layouts = ZoneLayout.Presets();
     }
+
+    /// <summary>Tell the tools to re-read settings without writing the file.</summary>
+    public static void Notify() => Changed?.Invoke();
 
     public static void Save()
     {

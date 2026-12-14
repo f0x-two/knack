@@ -24,7 +24,7 @@
           <TextBlock Text="TOOLS" Style="{StaticResource MutedText}" FontSize="11" Margin="12,0,0,8" />
           <RadioButton x:Name="NavZones" Style="{StaticResource NavItem}" Content="Window zones" IsChecked="True" Checked="Nav_Checked" />
           <RadioButton x:Name="NavHomes" Style="{StaticResource NavItem}" Content="App homes" Checked="Nav_Checked" />
-          <RadioButton Style="{StaticResource NavItem}" Content="More tools soon" IsEnabled="False" />
+          <RadioButton x:Name="NavPin" Style="{StaticResource NavItem}" Content="Pin &amp; fade" Checked="Nav_Checked" />
           <TextBlock Text="APP" Style="{StaticResource MutedText}" FontSize="11" Margin="12,20,0,8" />
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="Settings" Checked="Nav_Checked" />
         </StackPanel>
@@ -111,7 +111,7 @@
           <DockPanel Margin="0,0,0,20">
             <CheckBox x:Name="HomesOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="App homes on"
                       VerticalAlignment="Center" Click="HomesOn_Click" />
-            <StackPanel>
+            <StackPanel Margin="0,0,24,0">
               <TextBlock Text="App homes" Style="{StaticResource H1}" />
               <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
                          Text="Snap an app into a zone, then press Remember. From then on its windows open in that zone." />
@@ -144,6 +144,31 @@
           </Border>
         </StackPanel>
 
+        <!-- ============ Pin & fade ============ -->
+        <StackPanel x:Name="PinPage" Visibility="Collapsed">
+          <DockPanel Margin="0,0,0,20">
+            <CheckBox x:Name="PinOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Pin &amp; fade on"
+                      VerticalAlignment="Center" Click="PinOn_Click" />
+            <StackPanel Margin="0,0,24,0">
+              <TextBlock Text="Pin &amp; fade" Style="{StaticResource H1}" />
+              <TextBlock x:Name="PinHowTo" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="Unpin all and unfade" Click="UnpinAll_Click" />
+                <StackPanel>
+                  <TextBlock Text="Pinned and faded windows" Style="{StaticResource H2}" />
+                  <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                             Text="Pinned windows stay above everything and get an orange edge. Everything goes back to normal when Knack quits." />
+                </StackPanel>
+              </DockPanel>
+              <StackPanel x:Name="PinList" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
         <!-- ============ Settings ============ -->
         <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
           <TextBlock Text="Settings" Style="{StaticResource H1}" Margin="0,0,0,20" />
@@ -157,6 +182,19 @@
                 <Button Content="Reset layouts" Click="ResetLayouts_Click" Margin="0,0,8,0" />
                 <Button Content="Quit Knack" Click="Quit_Click" />
               </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="Reset all" Click="ResetShortcuts_Click" VerticalAlignment="Top" />
+                <StackPanel>
+                  <TextBlock Text="Shortcuts" Style="{StaticResource H2}" />
+                  <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                             Text="Click a shortcut, then press the new keys. Esc cancels, Backspace turns it off." />
+                </StackPanel>
+              </DockPanel>
+              <StackPanel x:Name="ShortcutList" />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Card}">

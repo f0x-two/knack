@@ -17,6 +17,21 @@ Snap windows into custom zones, made for ultrawide screens.
   default to Center focus.
 - **Gap** between windows: 0–40 px.
 
+### App homes (v0.3)
+
+Snap an app into a zone and press **Remember** on the App homes page. New windows of that app open in that zone;
+`Ctrl + Win + Alt + 0` (or the tray) puts every open app back. Fullscreen games and minimized windows are left alone.
+
+### Pin & fade (v0.4)
+
+`Ctrl + Win + Alt + P` keeps the active window on top of everything (orange edge on Windows 11). Hold
+`Ctrl + Win + Alt` and scroll over any window to fade it down to 20%. Everything goes back to normal when Knack quits.
+
+### Shortcuts (v0.4)
+
+Every shortcut can be changed in **Settings → Shortcuts**: click it and press the new keys (Esc cancels, Backspace
+turns it off). Knack warns about clashes with its own shortcuts and with other apps.
+
 ## Build
 
 Needs the .NET 10 SDK.
@@ -48,6 +63,10 @@ writes `latest.json`, commits, tags, pushes and creates the release. `KNACK_UPDA
 - `Zones/ZoneOverlay.cs`: overlay per screen. GPU-composited (DWM frame extended, not a layered window), fades in
   and out, and the highlight glides between zones once per display frame.
 - `Updater.cs`: self-update from GitHub Releases.
+- `Zones/AppHomes.cs`: per-app home zones, `EVENT_OBJECT_SHOW` hook, put-all-home.
+- `Pin/PinTool.cs`: pin (topmost + DWM border colour) and fade (low-level mouse hook on its own thread, layered alpha).
+- `Shortcuts.cs`: every shortcut's id, name, default and the user's override (`settings.json` → `Shortcuts`).
+- Live tests: `tools/homes-test.ps1`, `tools/pin-test.ps1` (refuses to press keys unless its test window is active).
 - `Zones/ZoneModel.cs`, `Zones/Screens.cs`: layouts as fractions, zone rects in physical pixels with gaps.
 - `Zones/LayoutViews.cs`: layout thumbnails and the drag-to-resize editor.
 - `MainWindow.xaml`, `Theme.xaml`: UI in the Todd Theme (pure black, glass cards, orange #f28c28).
