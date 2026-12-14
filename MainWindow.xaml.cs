@@ -29,7 +29,27 @@ public partial class MainWindow : Window
         if (App.Spot != null) App.Spot.Changed += () => Dispatcher.BeginInvoke(() => SpotOn.IsChecked = App.Spot.On);
         PreviewKeyDown += Capture_KeyDown;
         Deactivated += (_, _) => EndCapture();
+        SwitchLabel(SnapOn, "Snapping");
+        SwitchLabel(HomesOn, "App homes");
+        SwitchLabel(PinOn, "Pin & fade");
+        SwitchLabel(SpotOn, "Spotlight");
         Refresh();
+    }
+
+    /// <summary>A switch's label says what state it's in ("Spotlight off"), not always "on".</summary>
+    static void SwitchLabel(CheckBox cb, string name)
+    {
+        void Set() => cb.Content = $"{name} {(cb.IsChecked == true ? "on" : "off")}";
+        cb.Checked += (_, _) => Set();
+        cb.Unchecked += (_, _) => Set();
+        Set();
+    }
+
+    /// <summary>"Press Ctrl + Win + Alt + P", or a pointer to the palette when that shortcut is turned off.</summary>
+    static string PressOrPalette(string id)
+    {
+        var b = Shortcuts.Get(id);
+        return b.Key == 0 ? "Use the quick palette" : $"Press {Shortcuts.Label(b)}";
     }
 
     void ShowUpdateStatus()
@@ -78,7 +98,7 @@ public partial class MainWindow : Window
         HomesOn.IsChecked = s.AppHomesEnabled;
         BuildHomes();
         PinOn.IsChecked = s.PinEnabled;
-        PinHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("pin"))} to keep the active window on top of everything. " +
+        PinHowTo.Text = $"{PressOrPalette("pin")} to keep the active window on top of everything. " +
                         $"Hold {string.Join(" + ", Shortcuts.ModNames(Shortcuts.Get("fade").Mods))} and scroll over any window to fade it.";
         BuildPinList();
         ShowSpot();
@@ -339,6 +359,9 @@ public partial class MainWindow : Window
 
         var open = AppHomes.OpenWindows();
         HomesHint.Text = open.Count == 0 ? "No app windows are open." : "Snap a window into a zone first, then press Remember.";
+        var homeKey = Shortcuts.Get("home");
+        SavedHomesHint.Text = "New windows of these apps go straight to their zone. " +
+            (homeKey.Key == 0 ? "“Put apps in their homes” puts every open one back." : $"{Shortcuts.Label(homeKey)} puts every open one back.");
         foreach (var w in open)
         {
             var spot = AppHomes.SpotOf(w.Hwnd);
@@ -425,8 +448,8 @@ public partial class MainWindow : Window
     void ShowSpot()
     {
         SpotOn.IsChecked = App.Spot?.On == true;
-        SpotHowTo.Text = $"Press {Shortcuts.Label(Shortcuts.Get("spotlight"))} to dim everything except the window you're using. " +
-                         "The dim follows you as you switch windows; press it again to turn it off.";
+        SpotHowTo.Text = $"{PressOrPalette("spotlight")} to dim everything except the window you're using. " +
+                         "The dim follows you as you switch windows; do it again to turn it off.";
         SpotDim.Value = SettingsStore.Current.SpotlightDim;
         SpotDimLabel.Text = $"{SettingsStore.Current.SpotlightDim}%";
     }

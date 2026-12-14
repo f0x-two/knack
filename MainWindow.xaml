@@ -41,7 +41,7 @@
           <DockPanel Margin="0,0,0,20">
             <CheckBox x:Name="SnapOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Snapping on"
                       VerticalAlignment="Center" Click="SnapOn_Click" />
-            <StackPanel>
+            <StackPanel Margin="0,0,24,0">
               <TextBlock Text="Window zones" Style="{StaticResource H1}" />
               <TextBlock x:Name="HowTo" Style="{StaticResource MutedText}" Margin="0,4,0,0" FontSize="14" />
             </StackPanel>
@@ -139,8 +139,7 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="Saved homes" Style="{StaticResource H2}" />
-              <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap"
-                         Text="New windows of these apps go straight to their zone. Ctrl + Win + Alt + 0 puts every open one back." />
+              <TextBlock x:Name="SavedHomesHint" Style="{StaticResource MutedText}" Margin="0,2,0,12" TextWrapping="Wrap" />
               <StackPanel x:Name="HomeList" />
             </StackPanel>
           </Border>
@@ -284,7 +283,7 @@
             <StackPanel>
               <TextBlock Text="About" Style="{StaticResource H2}" />
               <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
-                         Text="Knack is a small kit of PC shortcuts. Window zones is the first tool; more are on the way. Settings live in %APPDATA%\Knack\settings.json." />
+                         Text="Knack is a small kit of PC shortcuts: window zones, app homes, pin &amp; fade, spotlight, scenes, the quick palette and media controls. Your settings are saved in %APPDATA%\Knack." />
             </StackPanel>
           </Border>
         </StackPanel>

@@ -208,7 +208,7 @@ internal sealed class PaletteWindow : Window
     readonly List<Palette.Item> all;
     List<Palette.Item> shown;
     int selected;
-    readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(12, 10, 12, 10) };
+    readonly TextBox box = new() { FontSize = 16, Padding = new Thickness(16, 13, 16, 13), Tag = "Search actions, windows, apps or the web…" };
     readonly StackPanel rows = new();
     readonly TextBlock empty = new() { Text = "Nothing matches.", Margin = new Thickness(14, 10, 14, 6), Visibility = Visibility.Collapsed };
     bool running, closing;
@@ -230,19 +230,12 @@ internal sealed class PaletteWindow : Window
         Left = -32000; Top = -32000;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         empty.Foreground = (Brush)Application.Current.FindResource("Muted");
-        var placeholder = new TextBlock
-        {
-            Text = "Search Knack: scenes, zones, spotlight, pin…", FontSize = 16, IsHitTestVisible = false,
-            Foreground = empty.Foreground, Margin = new Thickness(23, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-        };
-        box.TextChanged += (_, _) => placeholder.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-
         Content = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0A, 0x0A, 0x0A)),
             BorderBrush = (Brush)Application.Current.FindResource("HairlineStrong"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(10),
-            Child = new StackPanel { Children = { new Grid { Children = { box, placeholder } }, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
+            Child = new StackPanel { Children = { box, new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { rows, empty } } } },
         };
 
         box.TextChanged += (_, _) => { shown = Palette.Search(all, box.Text); selected = 0; Render(); };

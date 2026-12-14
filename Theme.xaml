@@ -195,14 +195,25 @@
     <Setter Property="BorderBrush" Value="{StaticResource HairlineStrong}" />
     <Setter Property="CaretBrush" Value="{StaticResource Accent}" />
     <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
-    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Padding" Value="16,12" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
           <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9">
-            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+            <Grid>
+              <!-- Hint text (set it with Tag). The typed text starts 2 px in; the hint sits 4 px further so the caret
+                   blinks in the gap before it instead of on top of its first letter. -->
+              <TextBlock x:Name="hint" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                         Foreground="{StaticResource Muted}" Margin="{TemplateBinding Padding}" Padding="6,0,0,0"
+                         VerticalAlignment="Top" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed" />
+              <!-- No Margin here: WPF already applies the TextBox's Padding inside PART_ContentHost (a Margin doubled it). -->
+              <ScrollViewer x:Name="PART_ContentHost" />
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+              <Setter TargetName="hint" Property="Visibility" Value="Visible" />
+            </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Accent}" />
             </Trigger>
